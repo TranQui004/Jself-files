@@ -1,0 +1,37 @@
+name: Feature Request
+description: Suggest an improvement or new feature for Jself-files
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What problem are you trying to solve?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: Describe the feature or behavior you'd like to see.
+    validations:
+      required: true
+  - type: dropdown
+    id: target
+    attributes:
+      label: Relevant deployment target
+      options:
+        - Both (Cloudflare & Docker)
+        - Cloudflare Workers (D1 + R2)
+        - Docker / Node.js 22
+        - Web UI / E2EE
+        - CLI / ShareX API
+    validations:
+      required: true
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contribution
+      options:
+        - label: I am willing to submit a pull request for this feature.
+          required: false

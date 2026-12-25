@@ -1,0 +1,14 @@
+# Required when ACCESS_MODE="private" (default).
+# Set a strong random passcode in production via: wrangler secret put OWNER_PASSCODE
+OWNER_PASSCODE=dev-passcode-change-me
+
+# Optional: custom HMAC secret for session cookies & Worker stream upload tokens.
+# If omitted, a key is derived from OWNER_PASSCODE via SHA-256.
+# UPLOAD_SIGNING_SECRET=
+
+# Optional: enable direct browser -> R2 Presigned PUT uploads (bypasses Worker 100 MB body limit).
+# When omitted, Jself-files automatically falls back to authenticated Worker streaming uploads.
+# R2_ACCOUNT_ID=
+# R2_ACCESS_KEY_ID=
+# R2_SECRET_ACCESS_KEY=
+# R2_BUCKET_NAME=jself-files-bucket

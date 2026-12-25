@@ -1,0 +1,15 @@
+node_modules
+dist
+.wrangler
+.git
+.github
+.githooks
+website
+.env
+.env.*
+!.env.docker.example
+.dev.vars
+wrangler.local.jsonc
+data
+coverage
+*.log

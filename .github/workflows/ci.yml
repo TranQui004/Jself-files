@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Secrets, Typecheck, Tests & Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Secret & hygiene check
+        run: pnpm run check:secrets
+
+      - name: TypeScript typecheck
+        run: pnpm run typecheck
+
+      - name: Run Vitest suite
+        run: pnpm test
+
+      - name: Build Cloudflare & Node.js targets
+        run: pnpm run build:all
+
+      - name: Smoke test Node.js 22 self-host server
+        env:
+          PORT: "8787"
+          ACCESS_MODE: "private"
+          OWNER_PASSCODE: "ci-smoke-passcode"
+          STORAGE_BACKEND: "local"
+        run: |
+          DATA_DIR="$(mktemp -d)"
+          export DATA_DIR
+          node dist/node/server.mjs &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true; rm -rf "$DATA_DIR"' EXIT
+
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8787/api/health >/dev/null; then
+              break
+            fi
+            sleep 0.5
+          done
+
+          node scripts/verify-deploy.mjs http://127.0.0.1:8787
