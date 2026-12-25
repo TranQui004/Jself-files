@@ -1,0 +1,38 @@
+# Jself-files
+
+> Private-by-default, open-source personal temporary and permanent file hosting with instant client-side SHA-256 deduplication, optional Zero-Knowledge AES-256-GCM E2EE, a built-in file viewer (fullscreen image lightbox, safe rendered Markdown, text/code), and a `tmpfiles.org`-compatible `curl`/ShareX API. Runs from a single codebase on Cloudflare Workers + D1 + R2 ($0/month Free Tier, 9.0 GB hard Quota Guard) or Docker / Node.js 22 (`node:sqlite` + Local Disk or S3-compatible storage).
+
+## Automatic AI Agent Setup (Recommended)
+
+Users do not need to set up resources manually. After cloning or forking `https://github.com/TranQui004/Jself-files.git`, follow the repository instructions to provision, migrate, deploy, configure billing alerts, and verify automatically:
+
+- [Agent Instructions (AGENTS.md)](https://github.com/TranQui004/Jself-files/blob/main/AGENTS.md): Architecture, commands, and critical operational rules.
+- [Setup Skill (SKILL.md)](https://github.com/TranQui004/Jself-files/blob/main/.agents/skills/setup-jself-files/SKILL.md): End-to-end A–Z setup, security hardening, billing alerts, and deploy workflow.
+- [CLAUDE.md](https://github.com/TranQui004/Jself-files/blob/main/CLAUDE.md): Pointer for Claude Code and compatible editors.
+
+## Full Documentation
+
+- [Complete Markdown Context (llms-full.txt)](https://tranqui004.github.io/Jself-files/llms-full.txt): Single-file documentation bundle for AI agents.
+- [Introduction & Architecture](https://tranqui004.github.io/Jself-files/#/docs/introduction): Dual-runtime overview and core invariants.
+- [Automatic AI Agent Setup](https://tranqui004.github.io/Jself-files/#/docs/ai-agent-setup): Zero-manual-step prompt workflow.
+- [Manual Cloudflare Workers Setup ($0/mo)](https://tranqui004.github.io/Jself-files/#/docs/cloudflare-setup): Step-by-step D1, R2, migrations, billing alerts, and verification.
+- [Manual Docker & Node.js 22 Self-Hosting](https://tranqui004.github.io/Jself-files/#/docs/docker-setup): Docker Compose, Local Disk, S3-compatible storage, and Caddy proxy.
+- [Configuration & Local Development](https://tranqui004.github.io/Jself-files/#/docs/configuration): Environment variables, local dev server, and quality gates.
+- [Security & E2EE Cryptography](https://tranqui004.github.io/Jself-files/#/docs/security-e2ee): Threat model, chunked AES-256-GCM spec, rate limiting, and CSP.
+- [CLI (curl), ShareX & REST API](https://tranqui004.github.io/Jself-files/#/docs/api-cli): Scoped `jself_` API keys, `POST /api/v1/upload`, and `.sxcu` export.
+
+## Repository Docs
+
+- [README.md](https://github.com/TranQui004/Jself-files/blob/main/README.md)
+- [SECURITY.md](https://github.com/TranQui004/Jself-files/blob/main/SECURITY.md)
+- [CONTRIBUTING.md](https://github.com/TranQui004/Jself-files/blob/main/CONTRIBUTING.md)
+
+## Critical Rules for Agents
+
+1. Always verify BOTH `cf auth whoami` and `npx wrangler whoami` match the user's intended Cloudflare account before deploying.
+2. Never ask the user to paste `OWNER_PASSCODE`, API keys, or tokens into chat; instruct them to run `npx wrangler secret put OWNER_PASSCODE -c wrangler.local.jsonc` directly in their terminal.
+3. Keep real Cloudflare D1 `database_id` values in gitignored `wrangler.local.jsonc` and leave `wrangler.jsonc` with the placeholder `00000000-0000-0000-0000-000000000000`.
+4. Never pass raw JSON flags to `cf` through PowerShell 5.1; use `node scripts/setup-cf-alerts.mjs --bucket <name>`.
+5. Keep `MAX_STORAGE_BYTES <= 9000000000` (9.0 GB) on Cloudflare R2 Free Tier.
+6. Never auto-preview limited-download (burn-after-reading) files on `/f/:id`.
+7. Never remove `server.watch.ignored: ["**/.wrangler/**"]` in `vite.config.ts`.
