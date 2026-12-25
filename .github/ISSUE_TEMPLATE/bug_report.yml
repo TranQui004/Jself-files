@@ -1,0 +1,52 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in Jself-files
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug! Please **never** include passcodes, API keys, `.dev.vars`, or private URLs.
+  - type: dropdown
+    id: target
+    attributes:
+      label: Deployment target
+      options:
+        - Cloudflare Workers (D1 + R2)
+        - Docker / Node.js 22 (Local Disk)
+        - Docker / Node.js 22 (S3-compatible)
+        - Local development (pnpm run dev)
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Browser / OS / Node version
+      placeholder: e.g. Chrome 132, Windows 11, Node 22
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Go to ...
+        2. Upload ...
+        3. See error ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs (redacted)
+      render: shell
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Security checklist
+      options:
+        - label: I confirm this report contains no secrets, passcodes, API keys, or personal identifiers.
+          required: true

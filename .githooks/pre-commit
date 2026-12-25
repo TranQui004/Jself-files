@@ -1,0 +1,13 @@
+#!/usr/bin/env sh
+set -eu
+
+echo "[pre-commit] Running secret & hygiene scan on staged files..."
+node scripts/check-secrets.mjs --staged
+
+echo "[pre-commit] Running TypeScript typecheck..."
+pnpm run typecheck
+
+echo "[pre-commit] Running Vitest test suite..."
+pnpm test
+
+echo "[pre-commit] All checks passed."

@@ -1,0 +1,50 @@
+{
+  "name": "jself-files",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Private-by-default, open-source personal temporary & permanent file-hosting on Cloudflare Workers, R2, and D1 with instant client-side SHA-256 deduplication.",
+  "scripts": {
+    "dev": "vite",
+    "dev:website": "vite --config vite.website.config.ts --port 4321",
+    "build": "vite build",
+    "build:website": "vite build --config vite.website.config.ts",
+    "build:node": "esbuild src/node/server.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/node/server.mjs",
+    "build:all": "pnpm run build && pnpm run build:node && pnpm run build:website",
+    "start:node": "node dist/node/server.mjs",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.client.json && tsc --noEmit -p tsconfig.worker.json && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.website.json",
+    "check:secrets": "node scripts/check-secrets.mjs",
+    "check": "pnpm run check:secrets && pnpm run typecheck && pnpm test",
+    "prepare": "node -e \"import('node:child_process').then(function(m){try{m.execSync('git config core.hooksPath .githooks',{stdio:'ignore'})}catch(e){}})\"",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cf-typegen": "wrangler types",
+    "db:migrate:local": "wrangler d1 migrations apply jself-files-db --local"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.2.0",
+    "aws4fetch": "^1.0.20",
+    "fflate": "^0.8.4",
+    "hash-wasm": "^4.12.0",
+    "hono": "^4.11.0",
+    "lucide-react": "^0.577.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.25.0",
+    "@cloudflare/vitest-plugin": "^1.13.2",
+    "@tailwindcss/vite": "^4.1.0",
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.1.0",
+    "esbuild": "^0.28.2",
+    "tailwindcss": "^4.1.0",
+    "typescript": "^5.9.0",
+    "vite": "^7.2.0",
+    "vitest": "^4.0.0",
+    "wrangler": "^4.65.0"
+  }
+}
