@@ -1,0 +1,105 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system,
+    BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco,
+    Consolas, monospace;
+}
+
+:root {
+  color-scheme: light;
+  --bg-canvas: #fafafa;
+  --bg-rail: #f4f4f5;
+  --bg-surface: #ffffff;
+  --bg-well: #f4f4f5;
+  --bg-elevated: #eaeaef;
+  --bg-code: #f6f6f8;
+  --border: #e4e4e7;
+  --border-strong: #d4d4d8;
+  --text-primary: #09090b;
+  --text-secondary: #52525b;
+  --text-muted: #71717a;
+  --cta-bg: #09090b;
+  --cta-fg: #fafafa;
+  --accent: #059669;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(5, 150, 105, 0.1);
+  --warn: #b45309;
+  --warn-soft: rgba(217, 119, 6, 0.1);
+  --warn-border: rgba(217, 119, 6, 0.28);
+  --danger: #dc2626;
+  --danger-soft: rgba(220, 38, 38, 0.08);
+  --danger-border: rgba(220, 38, 38, 0.25);
+  --row-hover: rgba(9, 9, 11, 0.025);
+  --card-shadow: 0 1px 2px rgba(9, 9, 11, 0.04);
+}
+
+:root.dark {
+  color-scheme: dark;
+  --bg-canvas: #0b0b0c;
+  --bg-rail: #101012;
+  --bg-surface: #141416;
+  --bg-well: #0d0d0f;
+  --bg-elevated: #1e1e21;
+  --bg-code: #09090b;
+  --border: #242428;
+  --border-strong: #34343a;
+  --text-primary: #f4f4f2;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
+  --cta-bg: #f4f4f2;
+  --cta-fg: #0b0b0c;
+  --accent: #34d399;
+  --accent-fg: #042116;
+  --accent-soft: rgba(52, 211, 153, 0.12);
+  --warn: #fbbf24;
+  --warn-soft: rgba(245, 158, 11, 0.1);
+  --warn-border: rgba(245, 158, 11, 0.28);
+  --danger: #f87171;
+  --danger-soft: rgba(239, 68, 68, 0.1);
+  --danger-border: rgba(239, 68, 68, 0.28);
+  --row-hover: rgba(255, 255, 255, 0.03);
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+@layer base {
+  html {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  code,
+  kbd,
+  pre {
+    font-family: var(--font-mono);
+  }
+
+  ::selection {
+    background-color: var(--accent);
+    color: var(--accent-fg);
+  }
+}
+
+.bg-dot-grid {
+  background-image: radial-gradient(var(--border-strong) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
