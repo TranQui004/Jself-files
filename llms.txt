@@ -1,6 +1,6 @@
 # Jself-files
 
-> Private-by-default, open-source personal temporary and permanent file hosting with instant client-side SHA-256 deduplication, optional Zero-Knowledge AES-256-GCM E2EE, a built-in file viewer (fullscreen image lightbox, safe rendered Markdown, text/code), and a `tmpfiles.org`-compatible `curl`/ShareX API. Runs from a single codebase on Cloudflare Workers + D1 + R2 ($0/month Free Tier, 9.0 GB hard Quota Guard) or Docker / Node.js 22 (`node:sqlite` + Local Disk or S3-compatible storage).
+> Private-by-default, open-source personal temporary and permanent file hosting with instant client-side SHA-256 deduplication, optional Zero-Knowledge AES-256-GCM E2EE, a built-in file viewer (scroll-to-zoom image lightbox, client-side Office previews for .docx/.xlsx/.pptx/.csv, inline PDF, safe rendered Markdown, text/code), R2 ↔ D1 sync, and a `tmpfiles.org`-compatible `curl`/ShareX API. Runs from a single codebase on Cloudflare Workers + D1 + R2 ($0/month Free Tier, 9.0 GB hard Quota Guard) or Docker / Node.js 22 (`node:sqlite` + Local Disk or S3-compatible storage).
 
 ## Automatic AI Agent Setup (Recommended)
 

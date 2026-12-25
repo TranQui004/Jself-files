@@ -944,7 +944,7 @@ export function App() {
                             className="text-xs leading-relaxed"
                             style={{ color: "var(--text-secondary)" }}
                           >
-                            Fullscreen image lightbox with zoom/pan, XSS-safe rendered Markdown, line-numbered text/code preview, and in-browser E2EE decryption.
+                            Scroll-to-zoom image lightbox with drag/pan, client-side Office previews (.docx, .xlsx, .pptx, .csv), inline PDF, XSS-safe Markdown, line-numbered code with Ctrl+Scroll zoom, and in-browser E2EE decryption.
                           </p>
                         </div>
                         <DataTable

@@ -41,7 +41,7 @@ Ask the user which target they want if not already stated:
    cf r2 buckets create --name jself-files-bucket --location-hint <region>
    ```
    Copy the returned D1 `uuid` into `wrangler.local.jsonc` under `d1_databases[0].database_id`.
-4. **Apply remote D1 migrations** (`0001`–`0004`):
+4. **Apply remote D1 migrations** (`0001`–`0005`):
    ```bash
    cf d1 migrations apply <DATABASE_UUID> --dir ./migrations
    ```

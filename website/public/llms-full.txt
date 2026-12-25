@@ -29,7 +29,7 @@ What the agent must do:
 1. Check `cf auth whoami` and `npx wrangler whoami` and confirm both match the user's intended Cloudflare account ID.
 2. Create D1 (`jself-files-db`) and R2 (`jself-files-bucket`) in the user's preferred region hint (`apac | wnam | enam | weur | eeur | oc`).
 3. Put the real D1 UUID in gitignored `wrangler.local.jsonc` (leaving `wrangler.jsonc` with placeholder `00000000-0000-0000-0000-000000000000`).
-4. Apply D1 migrations `0001`–`0004` via `cf d1 migrations apply <DATABASE_UUID> --dir ./migrations`.
+4. Apply D1 migrations `0001`–`0005` via `cf d1 migrations apply <DATABASE_UUID> --dir ./migrations`.
 5. Run `pnpm run build` and `npx wrangler deploy -c wrangler.local.jsonc`.
 6. Ask the user to run `npx wrangler secret put OWNER_PASSCODE -c wrangler.local.jsonc` directly in their terminal (NEVER ask for secrets in chat).
 7. Run `node scripts/setup-cf-alerts.mjs --bucket jself-files-bucket` to configure the $1 spend alert, 8 GB R2 storage alert, and 1-day multipart abort lifecycle rule.
@@ -114,8 +114,9 @@ files.example.com {
 - **Standard (`none`):** Client-side streaming SHA-256 deduplication (0 B uploaded on duplicate hit).
 - **Zero-Knowledge E2EE (`e2ee_random`):** 4 MiB AES-256-GCM chunks, index-XORed 12-byte nonce, 6-byte AAD `[version, chunkIndex, isFinal]`, encrypted filename and MIME type. Random 256-bit key stays exclusively in the URL `#k=` fragment.
 - **Vault Convergent E2EE (`e2ee_convergent`):** PBKDF2-SHA256 (100k iterations) + HKDF-SHA256 salted with plaintext SHA-256 digest for encrypted deduplication inside a personal vault.
-- **Built-in File Viewer (`/f/:id`):** Fullscreen image lightbox (zoom 50%–300%, Fit/pan), XSS-safe React Markdown renderer (`Rendered` / `Raw`, no `dangerouslySetInnerHTML`), line-numbered text/code reader (up to 2 MiB), PDF/video/audio inline preview, and `Decrypt & Preview` for E2EE files. Limited-download (burn-after-reading) links never auto-preview.
-- **Hardening:** Salted SHA-256 rate limiting (10 attempts / 15 min -> 429), CSRF Origin check, `nosniff` + sandbox CSP on downloads, forced `attachment` for HTML/SVG/JS/XML/CSS, explicit 404 on `/.env*`, `/.git*`, `/.dev.vars`, and scoped `jself_` API keys blocked (403) from `/api/admin/*`.
+- **Built-in File Viewer (`/f/:id`):** Scroll-to-zoom image lightbox (25%–500%, drag/pan), client-side Office previews (`.docx`, `.xlsx`, `.pptx`, `.csv`/`.tsv` via `fflate` + `DOMParser`, zero `dangerouslySetInnerHTML`), inline PDF preview, XSS-safe React Markdown renderer (`Rendered` / `Raw`), line-numbered text/code reader with `Ctrl+Scroll` zoom, video/audio inline preview, and `Decrypt & Preview` for E2EE files. Limited-download (burn-after-reading) links never auto-preview.
+- **R2 ↔ D1 Sync & Free-Tier Efficiency:** Hourly Cron GC reconciles objects deleted directly in R2; missing objects self-heal lazily on access (`410 Gone`); Dashboard provides 1-click **Sync R2**; indexed queries (`0005_d1_indexes.sql`), batched writes, 5-minute API key `last_used_at` throttling, 300ms debounced search, and coalesced stats refreshes minimize D1 usage.
+- **Hardening:** Server-peppered SHA-256 rate limiting (10 attempts / 15 min -> 429), `password_hash`-bound link unlock tokens, CSRF Origin check, `'wasm-unsafe-eval'` in `script-src` for `hash-wasm` hashing with external `/theme-init.js`, `nosniff` + sandbox CSP on downloads, forced `attachment` for HTML/SVG/JS/XML/CSS, explicit 404 on `/.env*`, `/.git*`, `/.dev.vars`, and scoped `jself_` API keys blocked (403) from `/api/admin/*`.
 
 ---
 

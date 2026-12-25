@@ -106,6 +106,13 @@ export const COMPARISON_ROWS = [
     gokapi: "Optional",
   },
   {
+    feature: "Built-in web viewer",
+    jself: "Image · Office · PDF · MD · Code",
+    tmpfiles: "Basic download",
+    onlyfiles: "Basic media",
+    gokapi: "Download only",
+  },
+  {
     feature: "Reload link history",
     jself: "Local + Stealth mode",
     tmpfiles: "Lost",
@@ -184,8 +191,8 @@ export const FAQ_ITEMS = [
     a: "Before sending any file bytes, the browser computes a streaming SHA-256 hash in a Web Worker and checks the server. If an identical ready blob already exists (either in Standard mode or under the same Vault Convergent passphrase), Jself-files creates a new share link immediately with 0 bytes uploaded.",
   },
   {
-    q: "How are expired and orphaned files cleaned up?",
-    a: "An hourly Cron trigger (0 * * * * on Cloudflare, hourly setInterval in Docker) removes expired upload sessions, expired links, and rate-limit buckets. Unreferenced blobs enter a 10-minute grace period before being physically deleted from R2 or local disk.",
+    q: "How are expired, orphaned, and manually deleted files synced?",
+    a: "An hourly Cron trigger (0 * * * * on Cloudflare, hourly setInterval in Docker) removes expired sessions, links, and rate-limit buckets, reclaims unreferenced blobs after a 10-minute grace period, and reconciles objects deleted directly in R2. Missing objects also self-heal lazily on access (410 Gone), or you can click Sync R2 in the Dashboard.",
   },
   {
     q: "What happens to my upload history when I reload the page?",
@@ -193,7 +200,7 @@ export const FAQ_ITEMS = [
   },
   {
     q: "Can I switch between Cloudflare Workers and Docker later?",
-    a: "Yes. Both targets share the exact same TypeScript codebase, Hono API routes, React SPA, and SQL migrations (0001–0004). Docker uses Node.js 22's built-in node:sqlite adapter with either local disk or any S3-compatible bucket.",
+    a: "Yes. Both targets share the exact same TypeScript codebase, Hono API routes, React SPA, and SQL migrations (0001–0005). Docker uses Node.js 22's built-in node:sqlite adapter with either local disk or any S3-compatible bucket.",
   },
 ];
 

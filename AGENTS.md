@@ -18,7 +18,7 @@ If the user asks you to set up, configure, secure, or deploy Jself-files, read a
 - `src/worker/` — Hono API, auth, rate limiter, download/Range handler, XSS headers, and Cron GC (`src/worker/services/gc.ts`).
 - `src/node/` — Node.js 22 adapters (`d1-sqlite.ts`, `storage-local.ts`, `storage-s3.ts`, `server.ts`) for Docker self-hosting.
 - `src/client/` — React SPA + Web Worker (`src/client/workers/crypto.worker.ts`) for streaming SHA-256 and chunked AES-256-GCM encryption/decryption.
-- `migrations/` — Sequential D1/SQLite migrations (`0001`–`0004`).
+- `migrations/` — Sequential D1/SQLite migrations (`0001`–`0005`).
 - `public/_headers` — Security headers & CSP for Cloudflare Workers Static Assets.
 - `scripts/setup-cf-alerts.mjs` — Cross-platform Cloudflare billing alert & R2 lifecycle script.
 - `scripts/verify-deploy.mjs` — Post-deploy health & security smoke test.

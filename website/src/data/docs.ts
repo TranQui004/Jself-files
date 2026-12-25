@@ -145,7 +145,7 @@ export const DOC_PAGES: DocPage[] = [
             items: [
               "Checks both cf auth whoami and npx wrangler whoami to verify both CLIs target the exact same Cloudflare account.",
               "Creates the D1 database and R2 bucket in your chosen region hint (apac, wnam, enam, weur, eeur, oc).",
-              "Applies sequential D1 migrations (0001 through 0004).",
+              "Applies sequential D1 migrations (0001 through 0005).",
               "Builds and deploys the Worker + Static Assets bundle.",
               "Runs node scripts/setup-cf-alerts.mjs to configure $1 spend alert, 8 GB R2 storage alert, and 1-day multipart abort lifecycle rule.",
               "Runs node scripts/verify-deploy.mjs against your live URL to verify health, CSP, auth fail-closed, and dotfile blocking.",
@@ -244,11 +244,11 @@ cf r2 buckets create --name jself-files-bucket --location-hint apac`,
             type: "diagram",
             name: "migrations",
             caption:
-              "Sequential SQL migrations (0001–0004) applied identically to Cloudflare D1 or local SQLite.",
+              "Sequential SQL migrations (0001–0005) applied identically to Cloudflare D1 or local SQLite.",
           },
           {
             type: "code",
-            label: "Apply migrations 0001–0004 & deploy",
+            label: "Apply migrations 0001–0005 & deploy",
             code: `cf d1 migrations apply <DATABASE_UUID> --dir ./migrations
 
 pnpm run build
@@ -407,6 +407,21 @@ pnpm run dev`,
         ],
       },
       {
+        id: "sync-and-efficiency",
+        title: "R2 ↔ D1 Sync & Free-Tier Efficiency",
+        blocks: [
+          {
+            type: "list",
+            items: [
+              "R2 ↔ D1 reconciliation: hourly Cron GC scans bucket keys under blobs/ and removes D1 rows whose objects were manually deleted in R2.",
+              "Lazy self-healing: opening or downloading a link whose backing object no longer exists purges the stale row and returns HTTP 410 Gone.",
+              "1-click Sync R2: Dashboard includes a manual Sync R2 button (and Sync R2 & Run GC) to refresh workspace state immediately.",
+              "D1 Free-Tier tuning: indexed queries (0005_d1_indexes.sql), batched write transactions, 5-minute API key last_used_at throttling, 300ms debounced search, and coalesced stats refreshes keep read/write usage minimal.",
+            ],
+          },
+        ],
+      },
+      {
         id: "quality-gates",
         title: "Quality Gates & Pre-Commit Hook",
         blocks: [
@@ -440,7 +455,8 @@ pnpm run build:all       # Build Worker, Client, Node, Website`,
             items: [
               "Private-by-default auth: HttpOnly, SameSite=Lax, Secure HMAC-SHA256 session cookies with constant-time digest equality checks.",
               "Scoped API keys: jself_ keys are stored as SHA-256 hashes only and receive 403 on all /api/admin/* endpoints.",
-              "Privacy-preserving rate limiting: 10 failed login or unlock attempts per 15 minutes trigger 429 + Retry-After using salted SHA-256 bucket keys (no raw IPs stored).",
+              "Privacy-preserving rate limiting: 10 failed login or unlock attempts per 15 minutes trigger 429 + Retry-After using server-peppered SHA-256 bucket keys (no raw IPs stored).",
+              "Unlock token binding: password-protected link unlock HMAC tokens are bound to each link's password_hash, so changing or removing a password invalidates prior tokens.",
               "CSRF protection: cookie-authenticated mutating requests verify Origin matches the request origin.",
               "XSS-safe downloads: X-Content-Type-Options: nosniff, sandbox CSP, and forced attachment disposition for HTML, SVG, JS, XML, and CSS.",
               "Dotfile blocking: /.env*, /.git*, and /.dev.vars run through the Worker first and return explicit 404 Not Found with Cache-Control: no-store.",
@@ -478,7 +494,7 @@ pnpm run build:all       # Build Worker, Client, Node, Website`,
         blocks: [
           {
             type: "paragraph",
-            text: "Keep blob: allowed for img-src, media-src, and worker-src so client-side E2EE decryption and previews keep working, frame-src 'self' for inline PDF previews, and object-src 'none' to block legacy plugins.",
+            text: "Keep 'wasm-unsafe-eval' in script-src (required for hash-wasm Web Worker SHA-256 hashing while keeping JS eval() blocked), serve theme initialization from external /theme-init.js, allow blob: for img-src, media-src, and worker-src for client-side E2EE decryption and previews, keep frame-src 'self' for inline PDF previews, and keep object-src 'none' to block legacy plugins. Inline PDF responses use a dedicated default-src 'self'; object-src 'self'; script-src 'none' CSP.",
           },
         ],
       },

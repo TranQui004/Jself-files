@@ -25,6 +25,7 @@ Deploy for **$0/month on Cloudflare Workers + D1 + R2**, or self-host in **Docke
 | Retention | 1h–48h | Relative "forever" | Custom / Forever | Temporary | **15m, 1h, 6h, 24h, 48h, 7d, 30d, Forever** |
 | Deduplication | No | Yes | Server-side | No | **Client-side SHA-256 (0 B uploaded)** |
 | Zero-Knowledge E2EE | No | No | Optional | Yes | **Yes (`#k=...` + Vault Convergent E2EE)** |
+| Built-in web viewer | Basic download | Basic media | Download only | Download only | **Image zoom/pan · Office · PDF · MD · Code** |
 | Reload link history | Lost | Lost | Admin login | Temporary | **Local browser history + Stealth toggle** |
 | Hosting | Closed SaaS | Closed SaaS | VPS / Docker | VPS / Docker | **Cloudflare $0/mo OR Docker** |
 
@@ -59,7 +60,7 @@ cf d1 create --name jself-files-db --primary-location-hint apac
 cf r2 buckets create --name jself-files-bucket --location-hint apac
 # Paste the returned D1 uuid into wrangler.local.jsonc -> d1_databases[0].database_id
 
-# 3. Apply remote migrations (0001-0004)
+# 3. Apply remote migrations (0001-0005)
 cf d1 migrations apply <DATABASE_UUID> --dir ./migrations
 
 # 4. Build, deploy & set owner passcode
