@@ -358,33 +358,34 @@ export class D1Repository {
     const whereSql =
       conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
-    const countRow = await this.db
-      .prepare(
-        `SELECT COUNT(*) AS total
-         FROM links l
-         JOIN blobs b ON l.blob_hash = b.hash
-         ${whereSql}`,
-      )
-      .bind(...params)
-      .first<{ total: number }>();
-
-    const rowsRes = await this.db
-      .prepare(
-        `SELECT
-          l.*,
-          b.storage_key,
-          b.size_bytes,
-          b.status AS blob_status,
-          b.encryption_mode,
-          (SELECT COUNT(*) FROM links l2 WHERE l2.blob_hash = l.blob_hash) AS blob_ref_count
-         FROM links l
-         JOIN blobs b ON l.blob_hash = b.hash
-         ${whereSql}
-         ORDER BY l.created_at DESC
-         LIMIT ? OFFSET ?`,
-      )
-      .bind(...params, opts.limit, opts.offset)
-      .all<AdminLinkRow>();
+    const [countRow, rowsRes] = await Promise.all([
+      this.db
+        .prepare(
+          `SELECT COUNT(*) AS total
+           FROM links l
+           JOIN blobs b ON l.blob_hash = b.hash
+           ${whereSql}`,
+        )
+        .bind(...params)
+        .first<{ total: number }>(),
+      this.db
+        .prepare(
+          `SELECT
+            l.*,
+            b.storage_key,
+            b.size_bytes,
+            b.status AS blob_status,
+            b.encryption_mode,
+            (SELECT COUNT(*) FROM links l2 WHERE l2.blob_hash = l.blob_hash) AS blob_ref_count
+           FROM links l
+           JOIN blobs b ON l.blob_hash = b.hash
+           ${whereSql}
+           ORDER BY l.created_at DESC
+           LIMIT ? OFFSET ?`,
+        )
+        .bind(...params, opts.limit, opts.offset)
+        .all<AdminLinkRow>(),
+    ]);
 
     return {
       rows: rowsRes.results ?? [],
@@ -482,11 +483,13 @@ export class D1Repository {
       .bind(orphanCutoffSec, limit)
       .all<{ hash: string; storage_key: string; size_bytes: number }>();
 
-    const reclaimedKeys: string[] = [];
-    let reclaimedBytes = 0;
+    const rows = candidates.results ?? [];
+    if (rows.length === 0) {
+      return { reclaimedKeys: [], reclaimedBytes: 0 };
+    }
 
-    for (const row of candidates.results ?? []) {
-      const del = await this.db
+    const deleteStmts = rows.map((row) =>
+      this.db
         .prepare(
           `DELETE FROM blobs
            WHERE hash = ?
@@ -495,15 +498,68 @@ export class D1Repository {
              AND NOT EXISTS (SELECT 1 FROM links WHERE links.blob_hash = blobs.hash)
              AND NOT EXISTS (SELECT 1 FROM upload_sessions WHERE upload_sessions.blob_hash = blobs.hash)`,
         )
-        .bind(row.hash, orphanCutoffSec)
-        .run();
+        .bind(row.hash, orphanCutoffSec),
+    );
+    const results = await this.db.batch(deleteStmts);
 
-      if ((del.meta?.changes ?? 0) > 0) {
-        reclaimedKeys.push(row.storage_key);
-        reclaimedBytes += Number(row.size_bytes);
+    const reclaimedKeys: string[] = [];
+    let reclaimedBytes = 0;
+    for (let i = 0; i < rows.length; i++) {
+      if ((results[i]?.meta?.changes ?? 0) > 0) {
+        reclaimedKeys.push(rows[i].storage_key);
+        reclaimedBytes += Number(rows[i].size_bytes);
       }
     }
 
     return { reclaimedKeys, reclaimedBytes };
+  }
+
+  async listReadyBlobs(
+    limit = 1000,
+  ): Promise<{ hash: string; storage_key: string; size_bytes: number }[]> {
+    const res = await this.db
+      .prepare(
+        "SELECT hash, storage_key, size_bytes FROM blobs WHERE status = 'ready' LIMIT ?",
+      )
+      .bind(limit)
+      .all<{ hash: string; storage_key: string; size_bytes: number }>();
+    return res.results ?? [];
+  }
+
+  /**
+   * Purge D1 links and blobs whose underlying R2/storage object was deleted
+   * externally (e.g. from the Cloudflare Dashboard).
+   */
+  async purgeMissingBlobs(
+    hashes: string[],
+  ): Promise<{ linksDeleted: number; blobsDeleted: number }> {
+    if (hashes.length === 0) {
+      return { linksDeleted: 0, blobsDeleted: 0 };
+    }
+
+    let linksDeleted = 0;
+    let blobsDeleted = 0;
+    const chunkSize = 50;
+
+    for (let i = 0; i < hashes.length; i += chunkSize) {
+      const slice = hashes.slice(i, i + chunkSize);
+      const placeholders = slice.map(() => "?").join(",");
+      const [linksRes, blobsRes] = await this.db.batch([
+        this.db
+          .prepare(`DELETE FROM links WHERE blob_hash IN (${placeholders})`)
+          .bind(...slice),
+        this.db
+          .prepare(
+            `DELETE FROM blobs
+             WHERE hash IN (${placeholders})
+               AND NOT EXISTS (SELECT 1 FROM upload_sessions WHERE upload_sessions.blob_hash = blobs.hash)`,
+          )
+          .bind(...slice),
+      ]);
+      linksDeleted += linksRes?.meta?.changes ?? 0;
+      blobsDeleted += blobsRes?.meta?.changes ?? 0;
+    }
+
+    return { linksDeleted, blobsDeleted };
   }
 }

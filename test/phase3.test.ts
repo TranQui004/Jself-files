@@ -234,4 +234,36 @@ describe("Jself-files Phase 3 (GC, Admin, API Keys, v1 curl upload)", () => {
     });
     expect(overRes.status).toBe(507);
   });
+
+  it("reconciles and self-heals D1 when objects are deleted directly from R2", async () => {
+    const up1 = (await (
+      await v1Upload("manual-r2-delete-access", { filename: "ghost-access.txt" })
+    ).json()) as V1UploadResponse;
+    const key1 = `blobs/${up1.data.sha256.slice(0, 2)}/${up1.data.sha256.slice(2, 4)}/${up1.data.sha256}`;
+    await env.BUCKET.delete(key1);
+
+    // Accessing the share metadata self-heals D1 and returns 410 Gone
+    const metaRes = await apiFetch(`/api/files/${up1.data.id}`);
+    expect(metaRes.status).toBe(410);
+    const listAfterAccess = (await (
+      await apiFetch("/api/admin/files", { headers: ownerHeaders() })
+    ).json()) as AdminFilesResponse;
+    expect(listAfterAccess.total).toBe(0);
+
+    // GC reconciliation purges missing objects without needing access first
+    const up2 = (await (
+      await v1Upload("manual-r2-delete-gc", { filename: "ghost-gc.txt" })
+    ).json()) as V1UploadResponse;
+    const key2 = `blobs/${up2.data.sha256.slice(0, 2)}/${up2.data.sha256.slice(2, 4)}/${up2.data.sha256}`;
+    await env.BUCKET.delete(key2);
+
+    const gcRes = await runGarbageCollection(env);
+    expect(gcRes.missingBlobsPurged).toBe(1);
+    expect(gcRes.missingLinksPurged).toBe(1);
+
+    const listAfterGc = (await (
+      await apiFetch("/api/admin/files", { headers: ownerHeaders() })
+    ).json()) as AdminFilesResponse;
+    expect(listAfterGc.total).toBe(0);
+  });
 });

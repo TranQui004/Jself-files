@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Files,
   HardDrive,
@@ -91,6 +91,7 @@ export function App() {
     loadHistory(),
   );
   const [stealth, setStealth] = useState<boolean>(() => getStealthMode());
+  const statsRefreshTimerRef = useRef<number | null>(null);
 
   const shareId = getShareIdFromPath(pathname);
   const dashboardTab = getDashboardTabFromPath(pathname);
@@ -137,27 +138,52 @@ export function App() {
     void refreshAuth();
   }, [refreshAuth]);
 
+  const scheduleStatsRefresh = useCallback(() => {
+    if (statsRefreshTimerRef.current !== null) {
+      window.clearTimeout(statsRefreshTimerRef.current);
+    }
+    statsRefreshTimerRef.current = window.setTimeout(() => {
+      statsRefreshTimerRef.current = null;
+      void fetchStats()
+        .then((s) => {
+          setStats(s);
+          if (s.totalLinks === 0 && loadHistory().length > 0) {
+            clearHistory();
+            setHistory([]);
+          }
+        })
+        .catch(() => undefined);
+    }, 350);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (statsRefreshTimerRef.current !== null) {
+        window.clearTimeout(statsRefreshTimerRef.current);
+      }
+    };
+  }, []);
+
   const handleUploaded = useCallback(
     (link: LinkInfo, deleteToken: string, deduplicated: boolean) => {
       setHistory(appendHistoryItem(link, deleteToken, deduplicated));
-      void fetchStats()
-        .then(setStats)
-        .catch(() => undefined);
+      scheduleStatsRefresh();
     },
-    [],
+    [scheduleStatsRefresh],
   );
 
-  const handleDeleteRemote = useCallback(async (item: LocalHistoryItem) => {
-    try {
-      await deleteRemoteFile(item.id, item.deleteToken);
-    } catch {
-      // Remove from local history even if already expired/deleted
-    }
-    setHistory(removeHistoryItem(item.id));
-    void fetchStats()
-      .then(setStats)
-      .catch(() => undefined);
-  }, []);
+  const handleDeleteRemote = useCallback(
+    async (item: LocalHistoryItem) => {
+      try {
+        await deleteRemoteFile(item.id, item.deleteToken);
+      } catch {
+        // Remove from local history even if already expired/deleted
+      }
+      setHistory(removeHistoryItem(item.id));
+      scheduleStatsRefresh();
+    },
+    [scheduleStatsRefresh],
+  );
 
   const toggleStealth = () => {
     const next = !stealth;

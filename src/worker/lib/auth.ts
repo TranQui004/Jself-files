@@ -180,10 +180,13 @@ export async function isApiKeyAuthenticated(
   if (!ok) return false;
 
   const nowSec = Math.floor(Date.now() / 1000);
-  try {
-    c.executionCtx.waitUntil(repo.touchApiKeyLastUsed(record.id, nowSec));
-  } catch {
-    await repo.touchApiKeyLastUsed(record.id, nowSec);
+  // Throttle last_used_at writes (once per 5 min) to conserve D1 Free Tier writes
+  if (record.last_used_at === null || nowSec - record.last_used_at >= 300) {
+    try {
+      c.executionCtx.waitUntil(repo.touchApiKeyLastUsed(record.id, nowSec));
+    } catch {
+      await repo.touchApiKeyLastUsed(record.id, nowSec);
+    }
   }
   return true;
 }

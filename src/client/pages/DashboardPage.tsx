@@ -55,11 +55,13 @@ export function DashboardPage({
 }: DashboardPageProps) {
   const [filter, setFilter] = useState<AdminFileFilter>("all");
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [items, setItems] = useState<AdminLinkItem[]>([]);
   const [stats, setStats] = useState<StorageStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyFileId, setBusyFileId] = useState<string | null>(null);
+  const [syncNotice, setSyncNotice] = useState<string | null>(null);
 
   const [keys, setKeys] = useState<ApiKeySummary[]>([]);
   const [newKeyName, setNewKeyName] = useState("");
@@ -70,13 +72,18 @@ export function DashboardPage({
   const [gcResult, setGcResult] = useState<GcResult | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
+  useEffect(() => {
+    const t = window.setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => window.clearTimeout(t);
+  }, [search]);
+
   const loadFiles = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const res = await fetchAdminFiles({
         filter,
-        q: search.trim() || undefined,
+        q: debouncedSearch || undefined,
         limit: 100,
       });
       setItems(res.items);
@@ -87,7 +94,7 @@ export function DashboardPage({
     } finally {
       setLoading(false);
     }
-  }, [filter, onStatsUpdated, search]);
+  }, [filter, onStatsUpdated, debouncedSearch]);
 
   const loadKeys = useCallback(async () => {
     try {
@@ -99,8 +106,12 @@ export function DashboardPage({
   }, []);
 
   useEffect(() => {
-    void loadFiles();
-  }, [loadFiles]);
+    if (activeTab === "files") {
+      void loadFiles();
+    } else if (activeTab === "storage" && !stats) {
+      void loadFiles();
+    }
+  }, [activeTab, loadFiles, stats]);
 
   useEffect(() => {
     if (activeTab === "keys") {
@@ -161,12 +172,22 @@ export function DashboardPage({
 
   const handleRunGc = async () => {
     setRunningGc(true);
+    setSyncNotice(null);
     try {
       const res = await triggerAdminGc();
       setGcResult(res.gc);
       setStats(res.stats);
       onStatsUpdated(res.stats);
-      await loadFiles();
+      if (res.gc.missingLinksPurged > 0 || res.gc.missingBlobsPurged > 0) {
+        setSyncNotice(
+          `Synced R2: removed ${res.gc.missingLinksPurged} missing file(s).`,
+        );
+      } else {
+        setSyncNotice("Synced R2: everything is up to date.");
+      }
+      if (activeTab === "files") {
+        await loadFiles();
+      }
     } finally {
       setRunningGc(false);
     }
@@ -243,25 +264,50 @@ export function DashboardPage({
             ))}
           </div>
 
-          <div className="relative w-full sm:w-64">
-            <Search
-              className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2"
-              style={{ color: "var(--text-muted)" }}
-            />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Filter by name, id, hash…"
-              className="h-9 w-full rounded-lg border pl-8 pr-3 text-xs outline-none transition"
+          <div className="flex w-full items-center gap-2 sm:w-auto">
+            <div className="relative flex-1 sm:w-64 sm:flex-none">
+              <Search
+                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2"
+                style={{ color: "var(--text-muted)" }}
+              />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Filter by name, id, hash…"
+                className="h-9 w-full rounded-lg border pl-8 pr-3 text-xs outline-none transition"
+                style={{
+                  backgroundColor: "var(--bg-surface)",
+                  borderColor: "var(--border)",
+                  color: "var(--text-primary)",
+                }}
+              />
+            </div>
+            <button
+              type="button"
+              disabled={runningGc}
+              onClick={() => void handleRunGc()}
+              title="Sync D1 metadata with R2 (removes files deleted directly in R2)"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition hover:opacity-85 disabled:opacity-40"
               style={{
                 backgroundColor: "var(--bg-surface)",
                 borderColor: "var(--border)",
                 color: "var(--text-primary)",
               }}
-            />
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${runningGc ? "animate-spin" : ""}`}
+              />
+              <span className="hidden sm:inline">Sync R2</span>
+            </button>
           </div>
         </div>
+
+        {syncNotice && (
+          <p className="font-mono text-[11px]" style={{ color: "var(--accent)" }}>
+            {syncNotice}
+          </p>
+        )}
 
         {error && (
           <p className="text-xs" style={{ color: "var(--danger)" }}>
@@ -921,12 +967,12 @@ export function DashboardPage({
             <RefreshCw
               className={`h-3.5 w-3.5 ${runningGc ? "animate-spin" : ""}`}
             />
-            Run GC Now
+            Sync R2 &amp; Run GC
           </button>
         </div>
         {gcResult && (
           <div
-            className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-lg border font-mono text-[11px] sm:grid-cols-4"
+            className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-lg border font-mono text-[11px] sm:grid-cols-5"
             style={{
               backgroundColor: "var(--border)",
               borderColor: "var(--border)",
@@ -943,6 +989,10 @@ export function DashboardPage({
             <div className="px-3 py-2" style={{ backgroundColor: "var(--bg-well)" }}>
               <p style={{ color: "var(--text-muted)" }}>reclaimed</p>
               <p className="tabular-nums">{gcResult.blobsReclaimed}</p>
+            </div>
+            <div className="px-3 py-2" style={{ backgroundColor: "var(--bg-well)" }}>
+              <p style={{ color: "var(--text-muted)" }}>missing synced</p>
+              <p className="tabular-nums">{gcResult.missingBlobsPurged}</p>
             </div>
             <div className="px-3 py-2" style={{ backgroundColor: "var(--bg-well)" }}>
               <p style={{ color: "var(--text-muted)" }}>freed</p>

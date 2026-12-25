@@ -136,6 +136,8 @@ export interface GcResult {
   blobsMarkedOrphaned: number;
   blobsReclaimed: number;
   reclaimedBytes: number;
+  missingBlobsPurged: number;
+  missingLinksPurged: number;
 }
 
 export interface AdminLinkItem extends LinkInfo {

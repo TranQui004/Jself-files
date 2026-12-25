@@ -883,6 +883,17 @@ app.get("/api/files/:id", async (c) => {
     );
   }
 
+  // Self-heal D1 if the underlying object was deleted directly from R2/storage
+  const storage = new R2BlobStorage(c.env);
+  const head = await storage.head(row.storage_key);
+  if (!head) {
+    await repo.purgeMissingBlobs([row.blob_hash]);
+    return c.json(
+      { error: "This file was removed from storage.", code: "GONE" },
+      410,
+    );
+  }
+
   if (row.password_hash !== null && !(await isLinkUnlocked(c, row))) {
     return c.json(toLockedLinkInfo(row));
   }
@@ -1085,7 +1096,11 @@ async function handleDownload(
   if (isHead) {
     const head = await storage.head(row.storage_key);
     if (!head) {
-      return c.json({ error: "Stored object not found.", code: "NOT_FOUND" }, 404);
+      await repo.purgeMissingBlobs([row.blob_hash]);
+      return c.json(
+        { error: "This file was removed from storage.", code: "GONE" },
+        410,
+      );
     }
     const headers = buildDownloadHeaders({
       filename: row.filename,
@@ -1103,7 +1118,11 @@ async function handleDownload(
     parsedRange ? { offset: parsedRange.offset, length: parsedRange.length } : undefined,
   );
   if (!obj) {
-    return c.json({ error: "Stored object not found.", code: "NOT_FOUND" }, 404);
+    await repo.purgeMissingBlobs([row.blob_hash]);
+    return c.json(
+      { error: "This file was removed from storage.", code: "GONE" },
+      410,
+    );
   }
 
   const headers = buildDownloadHeaders({

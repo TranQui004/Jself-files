@@ -10,6 +10,7 @@ import {
   unlockFileLink,
 } from "../lib/api";
 import { formatBytes, formatTimeRemaining, shortenHash } from "../lib/format";
+import { removeHistoryItem } from "../lib/history";
 import { FilePreviewer, getPreviewKind } from "../components/FilePreviewer";
 
 interface SharePageProps {
@@ -84,6 +85,9 @@ export function SharePage({ fileId, onBackHome }: SharePageProps) {
       .catch((err) => {
         if (!active) return;
         if (err instanceof ApiError) {
+          if (err.status === 404 || err.status === 410) {
+            removeHistoryItem(fileId);
+          }
           setError({ status: err.status, message: err.message });
         } else {
           setError({ status: 500, message: "Failed to load file metadata." });
