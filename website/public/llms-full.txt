@@ -1,0 +1,142 @@
+# Jself-files — Full Documentation for AI Agents
+
+> Private-by-default, open-source personal temporary and permanent file hosting with instant client-side SHA-256 deduplication, optional Zero-Knowledge AES-256-GCM E2EE, a built-in file viewer, and a `tmpfiles.org`-compatible `curl`/ShareX API.
+
+Repository: https://github.com/TranQui004/Jself-files
+Website: https://tranqui004.github.io/Jself-files/
+License: MIT
+
+---
+
+## 1. Architecture Overview
+
+Jself-files runs from a single TypeScript + Hono + React + Tailwind CSS v4 codebase on two deployment targets:
+
+1. **Cloudflare Workers + Static Assets + D1 + R2** ($0/month Free Tier, hard `MAX_STORAGE_BYTES=9000000000` 9.0 GB Quota Guard, hourly Cron GC `0 * * * *`).
+2. **Docker / Node.js 22** (`@hono/node-server` + built-in `node:sqlite` + Local Disk or S3-compatible storage such as Backblaze B2, MinIO, or Garage, hourly `setInterval` GC).
+
+---
+
+## 2. Automatic AI Agent Setup (Recommended)
+
+Users do not need to manually create databases, buckets, migrations, or billing alerts. Clone or fork the repository and paste this prompt into Antigravity, Claude Code, Cursor, Codex, or GitHub Copilot:
+
+```text
+Follow .agents/skills/setup-jself-files/SKILL.md to set up, secure, configure billing alerts, and deploy Jself-files for me.
+```
+
+What the agent must do:
+1. Check `cf auth whoami` and `npx wrangler whoami` and confirm both match the user's intended Cloudflare account ID.
+2. Create D1 (`jself-files-db`) and R2 (`jself-files-bucket`) in the user's preferred region hint (`apac | wnam | enam | weur | eeur | oc`).
+3. Put the real D1 UUID in gitignored `wrangler.local.jsonc` (leaving `wrangler.jsonc` with placeholder `00000000-0000-0000-0000-000000000000`).
+4. Apply D1 migrations `0001`–`0004` via `cf d1 migrations apply <DATABASE_UUID> --dir ./migrations`.
+5. Run `pnpm run build` and `npx wrangler deploy -c wrangler.local.jsonc`.
+6. Ask the user to run `npx wrangler secret put OWNER_PASSCODE -c wrangler.local.jsonc` directly in their terminal (NEVER ask for secrets in chat).
+7. Run `node scripts/setup-cf-alerts.mjs --bucket jself-files-bucket` to configure the $1 spend alert, 8 GB R2 storage alert, and 1-day multipart abort lifecycle rule.
+8. Run `node scripts/verify-deploy.mjs https://<worker>.<subdomain>.workers.dev` to verify health, CSP, auth fail-closed, and dotfile 404 blocking.
+
+---
+
+## 3. Manual Setup: Cloudflare Workers + D1 + R2 ($0/mo)
+
+```bash
+git clone https://github.com/TranQui004/Jself-files.git
+cd Jself-files
+pnpm install
+cp wrangler.example.jsonc wrangler.local.jsonc
+
+cf auth login
+npx wrangler login
+cf auth whoami
+npx wrangler whoami
+
+cf d1 create --name jself-files-db --primary-location-hint apac
+cf r2 buckets create --name jself-files-bucket --location-hint apac
+# Paste D1 UUID into wrangler.local.jsonc
+
+cf d1 migrations apply <DATABASE_UUID> --dir ./migrations
+pnpm run build
+npx wrangler deploy -c wrangler.local.jsonc
+npx wrangler secret put OWNER_PASSCODE -c wrangler.local.jsonc
+
+node scripts/setup-cf-alerts.mjs --bucket jself-files-bucket
+node scripts/verify-deploy.mjs https://<your-worker>.<subdomain>.workers.dev
+```
+
+---
+
+## 4. Manual Setup: Docker & Node.js 22 Self-Hosting
+
+```bash
+cp .env.docker.example .env
+# Edit .env and set a strong OWNER_PASSCODE (e.g. openssl rand -hex 24)
+# Optional S3 backend:
+#   STORAGE_BACKEND=s3
+#   S3_ENDPOINT=https://s3.us-west-004.backblazeb2.com
+#   S3_BUCKET=my-jself-bucket
+#   S3_REGION=us-west-004
+#   S3_ACCESS_KEY_ID=<key>
+#   S3_SECRET_ACCESS_KEY=<secret>
+
+docker compose up -d --build
+node scripts/verify-deploy.mjs http://localhost:8787
+```
+
+Caddy reverse proxy example:
+
+```caddyfile
+files.example.com {
+  request_body {
+    max_size 110MB
+  }
+  reverse_proxy 127.0.0.1:8787
+}
+```
+
+---
+
+## 5. Environment Variables
+
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `APP_NAME` | `Jself-files` | Display name |
+| `ACCESS_MODE` | `private` | `private` (passcode/API key required) or `public` |
+| `OWNER_PASSCODE` | *(secret)* | Required when `ACCESS_MODE=private` (fails closed with 503 if unset) |
+| `MAX_FILE_SIZE_BYTES` | `104857600` | Max single file size (100 MiB) |
+| `MAX_STORAGE_BYTES` | `9000000000` | Hard storage ceiling (9.0 GB) |
+| `UPLOAD_SIGNING_SECRET` | *(derived)* | Optional custom HMAC secret for session & stream tokens |
+| `STORAGE_BACKEND` | `local` | Docker only: `local` or `s3` |
+
+---
+
+## 6. Encryption Modes & Security Controls
+
+- **Standard (`none`):** Client-side streaming SHA-256 deduplication (0 B uploaded on duplicate hit).
+- **Zero-Knowledge E2EE (`e2ee_random`):** 4 MiB AES-256-GCM chunks, index-XORed 12-byte nonce, 6-byte AAD `[version, chunkIndex, isFinal]`, encrypted filename and MIME type. Random 256-bit key stays exclusively in the URL `#k=` fragment.
+- **Vault Convergent E2EE (`e2ee_convergent`):** PBKDF2-SHA256 (100k iterations) + HKDF-SHA256 salted with plaintext SHA-256 digest for encrypted deduplication inside a personal vault.
+- **Built-in File Viewer (`/f/:id`):** Fullscreen image lightbox (zoom 50%–300%, Fit/pan), XSS-safe React Markdown renderer (`Rendered` / `Raw`, no `dangerouslySetInnerHTML`), line-numbered text/code reader (up to 2 MiB), PDF/video/audio inline preview, and `Decrypt & Preview` for E2EE files. Limited-download (burn-after-reading) links never auto-preview.
+- **Hardening:** Salted SHA-256 rate limiting (10 attempts / 15 min -> 429), CSRF Origin check, `nosniff` + sandbox CSP on downloads, forced `attachment` for HTML/SVG/JS/XML/CSS, explicit 404 on `/.env*`, `/.git*`, `/.dev.vars`, and scoped `jself_` API keys blocked (403) from `/api/admin/*`.
+
+---
+
+## 7. CLI (`curl`) & ShareX API
+
+```bash
+curl -H "Authorization: Bearer jself_your_api_key" \
+  -F "file=@screenshot.png" \
+  -F "expire=86400" \
+  https://your-instance.example/api/v1/upload
+```
+
+Optional multipart fields: `expire` (`60`–`31536000`, `0`, or `forever`), `max_downloads` (`1` = burn-after-reading), `password`. Export ShareX `.sxcu` directly from the **API Keys** tab.
+
+---
+
+## 8. Local Verification Commands
+
+```bash
+pnpm run check:secrets
+pnpm run typecheck
+pnpm test
+pnpm run build:all
+```

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Jself-files — Private File Hosting for Humans and Agents</title>
+    <meta
+      name="description"
+      content="Private-by-default, open-source temporary and permanent file hosting with client-side SHA-256 deduplication and Zero-Knowledge E2EE. Deploy for $0/month on Cloudflare Workers or self-host in Docker."
+    />
+    <meta property="og:title" content="Jself-files — Private File Hosting for Humans and Agents" />
+    <meta
+      property="og:description"
+      content="Open-source file hosting with instant client-side SHA-256 dedup, AES-256-GCM E2EE, and a 9.0 GB hard quota guard. Cloudflare $0/mo or Docker."
+    />
+    <meta property="og:type" content="website" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Geist:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem("jself-site-theme");
+          if (saved === "light") {
+            document.documentElement.classList.remove("dark");
+          } else {
+            document.documentElement.classList.add("dark");
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
