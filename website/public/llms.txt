@@ -20,10 +20,12 @@ Users do not need to set up resources manually. After cloning or forking `https:
 - [Configuration & Local Development](https://tranqui004.github.io/Jself-files/#/docs/configuration): Environment variables, local dev server, and quality gates.
 - [Security & E2EE Cryptography](https://tranqui004.github.io/Jself-files/#/docs/security-e2ee): Threat model, chunked AES-256-GCM spec, rate limiting, and CSP.
 - [CLI (curl), ShareX & REST API](https://tranqui004.github.io/Jself-files/#/docs/api-cli): Scoped `jself_` API keys, `POST /api/v1/upload`, and `.sxcu` export.
+- [Changelog](https://tranqui004.github.io/Jself-files/#/changelog): Notable non-UI releases, migrations, security hardening, and upgrade notes.
 
 ## Repository Docs
 
 - [README.md](https://github.com/TranQui004/Jself-files/blob/main/README.md)
+- [CHANGELOG.md](https://github.com/TranQui004/Jself-files/blob/main/CHANGELOG.md)
 - [SECURITY.md](https://github.com/TranQui004/Jself-files/blob/main/SECURITY.md)
 - [CONTRIBUTING.md](https://github.com/TranQui004/Jself-files/blob/main/CONTRIBUTING.md)
 
@@ -36,3 +38,4 @@ Users do not need to set up resources manually. After cloning or forking `https:
 5. Keep `MAX_STORAGE_BYTES <= 9000000000` (9.0 GB) on Cloudflare R2 Free Tier.
 6. Never auto-preview limited-download (burn-after-reading) files on `/f/:id`.
 7. Never remove `server.watch.ignored: ["**/.wrangler/**"]` in `vite.config.ts`.
+8. Update both `CHANGELOG.md` and `website/src/data/changelog.ts` whenever shipping notable non-UI changes (security, migrations, storage/sync, backup/upgrade, API/CLI); skip cosmetic UI restyles.

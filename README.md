@@ -1,5 +1,9 @@
 <p align="left">
-  <img src="./public/logo-wordmark.svg" alt="Jself-files" width="320" height="72" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./public/logo-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="./public/logo.svg" />
+    <img src="./public/logo.svg" alt="Jself-files" width="48" height="48" />
+  </picture>
 </p>
 
 <p align="left">
@@ -11,7 +15,7 @@
 
 # Jself-files
 
-> **Project Website:** [tranqui004.github.io/Jself-files](https://tranqui004.github.io/Jself-files/)
+> **Project Website:** [tranqui004.github.io/Jself-files](https://tranqui004.github.io/Jself-files/) · **[Changelog](./CHANGELOG.md)**
 
 Private-by-default, open-source personal temporary and permanent file hosting with **instant client-side SHA-256 deduplication**, **optional Zero-Knowledge E2EE**, **password-protected links**, and a **`tmpfiles.org`-compatible `curl`/ShareX API**.
 
@@ -89,6 +93,26 @@ node scripts/verify-deploy.mjs http://localhost:8787
 ```
 
 Data is persisted in the `jself_data` Docker volume (`/data/jself-files.sqlite` + `/data/blobs/`). Database migrations run automatically on startup and garbage collection runs hourly.
+
+---
+
+## Upgrades, Backup & Restore
+
+Existing file blobs are content-addressed (`blobs/<sha256>`) and immutable—version bumps never rewrite or touch existing files.
+
+### Docker / Node.js 22
+- **Automatic pre-migration snapshot:** Whenever pending migrations are detected on an existing database, startup runs a WAL-safe `VACUUM INTO` snapshot into `/data/backups/jself-files.pre-*.sqlite` (retaining the 5 most recent) before applying migrations inside per-file `BEGIN ... COMMIT` transactions. If a migration fails, it rolls back and exits before the HTTP server or hourly GC loop starts.
+- **Hot backup (no downtime):**
+  ```bash
+  docker compose exec jself-files node -e \
+    "const { DatabaseSync } = require('node:sqlite'); const fs = require('node:fs'); fs.mkdirSync('/data/backups',{recursive:true}); const db = new DatabaseSync('/data/jself-files.sqlite'); db.exec(\"VACUUM INTO '/data/backups/manual.sqlite'\"); db.close();"
+  ```
+  Back up `/data/blobs/` alongside the snapshot (blobs are immutable, so `rsync` or `restic` works cleanly). To restore, stop the container, replace `/data/jself-files.sqlite` and `/data/blobs/`, and start it again.
+- **Zero-Knowledge E2EE caveat:** In `e2ee_random` mode, `#k=` decryption keys live only in the URL fragment and never touch the server. Backups preserve ciphertext, so users must keep their share links.
+
+### Cloudflare Workers + D1 + R2
+- Migrations are explicit: run `cf d1 migrations apply <DATABASE_UUID> --dir ./migrations` before `wrangler deploy`.
+- Back up D1 with `cf d1 export` or D1 Time Travel; R2 blobs remain untouched during Worker deployments.
 
 ---
 

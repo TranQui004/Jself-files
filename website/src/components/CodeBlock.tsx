@@ -146,7 +146,7 @@ export function CodeBlock({
 
   return (
     <div
-      className={`overflow-hidden rounded-xl border ${className}`}
+      className={`min-w-0 max-w-full overflow-hidden rounded-xl border ${className}`}
       style={{
         backgroundColor: "var(--bg-code)",
         borderColor: "var(--border)",
@@ -209,7 +209,7 @@ export function CodeBlock({
       </div>
 
       <pre
-        className="overflow-x-auto py-3.5 font-mono text-[12px] leading-[1.7]"
+        className="w-full max-w-full overflow-x-auto py-3.5 font-mono text-[12px] leading-[1.7]"
         style={{ color: "var(--text-primary)" }}
       >
         <code className="block min-w-max">

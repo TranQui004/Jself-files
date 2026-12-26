@@ -43,26 +43,48 @@ export function HowItWorksBoard() {
   const stepRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   useEffect(() => {
-    const els = stepRefs.current.filter((el): el is HTMLDivElement => el !== null);
-    if (els.length === 0) return;
+    let rafId = 0;
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((e) => e.isIntersecting)
-          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (visible.length > 0) {
-          const idx = Number(visible[0].target.getAttribute("data-step-index"));
-          if (!Number.isNaN(idx)) {
-            setActiveStep(idx);
-          }
+    const updateActiveStep = () => {
+      rafId = 0;
+      const anchorY = window.innerHeight * 0.45;
+      let nextIdx = 0;
+      let bestDistance = Number.POSITIVE_INFINITY;
+
+      for (let i = 0; i < stepRefs.current.length; i++) {
+        const el = stepRefs.current[i];
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.top <= anchorY && rect.bottom >= anchorY) {
+          nextIdx = i;
+          bestDistance = 0;
+          break;
         }
-      },
-      { rootMargin: "-35% 0px -45% 0px", threshold: 0.01 },
-    );
+        const midpoint = rect.top + rect.height / 2;
+        const distance = Math.abs(midpoint - anchorY);
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          nextIdx = i;
+        }
+      }
 
-    for (const el of els) observer.observe(el);
-    return () => observer.disconnect();
+      setActiveStep((prev) => (prev === nextIdx ? prev : nextIdx));
+    };
+
+    const onScrollOrResize = () => {
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(updateActiveStep);
+      }
+    };
+
+    updateActiveStep();
+    window.addEventListener("scroll", onScrollOrResize, { passive: true });
+    window.addEventListener("resize", onScrollOrResize, { passive: true });
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener("scroll", onScrollOrResize);
+      window.removeEventListener("resize", onScrollOrResize);
+    };
   }, []);
 
   const current = STEPS[activeStep] ?? STEPS[0];
@@ -140,10 +162,10 @@ export function HowItWorksBoard() {
       </div>
 
       {/* Right column: sticky unframed illustration on desktop */}
-      <div className="hidden lg:sticky lg:top-24 lg:col-span-7 lg:block">
+      <div className="hidden lg:sticky lg:top-24 lg:col-span-7 lg:flex lg:min-h-[420px] lg:items-center">
         <div
           key={current.diagramId}
-          className="mx-auto max-w-[520px] transition-opacity duration-300"
+          className="mx-auto w-full max-w-[520px] transition-opacity duration-300"
         >
           <ThemedDiagram id={current.diagramId} />
         </div>

@@ -24,7 +24,7 @@ export function DataTable({
 
   return (
     <div
-      className={`overflow-hidden rounded-xl border ${className}`}
+      className={`min-w-0 max-w-full overflow-hidden rounded-xl border ${className}`}
       style={{
         backgroundColor: "var(--bg-surface)",
         borderColor: "var(--border)",

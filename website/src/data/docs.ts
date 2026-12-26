@@ -287,6 +287,20 @@ npx wrangler secret put OWNER_PASSCODE -c wrangler.local.jsonc`,
           },
         ],
       },
+      {
+        id: "upgrades-and-backups",
+        title: "7. Upgrades, Backup & Rollback",
+        blocks: [
+          {
+            type: "list",
+            items: [
+              "Content-addressed R2 blobs (blobs/<sha256>) are immutable and never touched during Worker deploys.",
+              "Run cf d1 migrations apply <DATABASE_UUID> --dir ./migrations explicitly before wrangler deploy.",
+              "Use cf d1 export or Cloudflare D1 Time Travel to snapshot or restore database state before schema changes.",
+            ],
+          },
+        ],
+      },
     ],
   },
   {
@@ -354,6 +368,32 @@ S3_SECRET_ACCESS_KEY=<your-secret-key>`,
   }
   reverse_proxy 127.0.0.1:8787
 }`,
+          },
+        ],
+      },
+      {
+        id: "upgrades-and-backups",
+        title: "4. Upgrades, Backup & Restore",
+        blocks: [
+          {
+            type: "paragraph",
+            text: "Existing blobs live in /data/blobs/ as immutable SHA-256-addressed files and are never rewritten on upgrades. Whenever pending SQL migrations are detected on an existing database, startup automatically creates a WAL-safe VACUUM INTO snapshot in /data/backups/jself-files.pre-*.sqlite (keeping the 5 most recent) before running each migration inside a BEGIN ... COMMIT transaction. If a migration fails, it rolls back and exits before the HTTP server or hourly GC loop starts.",
+          },
+          {
+            type: "code",
+            label: "On-demand hot SQLite backup (WAL-safe)",
+            code: `docker compose exec jself-files node -e \\
+  "const { DatabaseSync } = require('node:sqlite'); const fs = require('node:fs'); fs.mkdirSync('/data/backups',{recursive:true}); const db = new DatabaseSync('/data/jself-files.sqlite'); db.exec(\\"VACUUM INTO '/data/backups/manual.sqlite'\\"); db.close();"`,
+          },
+          {
+            type: "paragraph",
+            text: "Back up /data/blobs/ alongside the snapshot using rsync or restic. To restore, stop the container, replace /data/jself-files.sqlite and /data/blobs/, and start the container again.",
+          },
+          {
+            type: "callout",
+            tone: "warning",
+            title: "Zero-Knowledge E2EE (#k=) keys",
+            text: "In e2ee_random mode, decryption keys remain exclusively in the URL #k= fragment and never reach the server. Server backups preserve ciphertext, so keep your share links safe.",
           },
         ],
       },

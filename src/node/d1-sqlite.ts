@@ -106,9 +106,45 @@ export function createSqliteD1Adapter(
       .readdirSync(migrationsDir)
       .filter((f) => f.endsWith(".sql"))
       .sort();
+    const pendingFiles = files.filter((file) => !applied.has(file));
 
-    for (const file of files) {
-      if (applied.has(file)) continue;
+    if (pendingFiles.length > 0 && applied.size > 0 && dbPath !== ":memory:") {
+      const backupsDir = path.join(path.dirname(dbPath), "backups");
+      fs.mkdirSync(backupsDir, { recursive: true });
+      const prefix = pendingFiles[0]
+        .replace(/[^a-zA-Z0-9_-]/g, "_")
+        .slice(0, 24);
+      const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
+      const backupPath = path.join(
+        backupsDir,
+        `jself-files.pre-${prefix}-${timestamp}.sqlite`,
+      );
+      const escapedPath = backupPath.replace(/'/g, "''");
+      sqlite.exec(`VACUUM INTO '${escapedPath}'`);
+      console.log(
+        JSON.stringify({
+          message: "created pre-migration sqlite backup",
+          backupPath,
+          pendingMigrations: pendingFiles,
+        }),
+      );
+
+      const snapshots = fs
+        .readdirSync(backupsDir)
+        .filter((f) => f.startsWith("jself-files.pre-") && f.endsWith(".sqlite"))
+        .map((name) => ({
+          name,
+          fullPath: path.join(backupsDir, name),
+          mtimeMs: fs.statSync(path.join(backupsDir, name)).mtimeMs,
+        }))
+        .sort((a, b) => b.mtimeMs - a.mtimeMs || b.name.localeCompare(a.name));
+
+      for (const stale of snapshots.slice(5)) {
+        fs.unlinkSync(stale.fullPath);
+      }
+    }
+
+    for (const file of pendingFiles) {
       const sql = fs.readFileSync(path.join(migrationsDir, file), "utf8");
       sqlite.exec("BEGIN");
       try {
@@ -118,6 +154,7 @@ export function createSqliteD1Adapter(
         console.log(JSON.stringify({ message: "applied migration", file }));
       } catch (err) {
         sqlite.exec("ROLLBACK");
+        sqlite.close();
         throw err;
       }
     }

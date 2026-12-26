@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -9,9 +9,11 @@ import {
 } from "lucide-react";
 import { DOC_PAGES, type DocPage } from "../data/docs";
 import { REPO_URL, SECURITY_URL } from "../data/content";
+import { docPageToMarkdown } from "../lib/markdownExport";
 import { CodeBlock } from "./CodeBlock";
 import { DataTable } from "./DataTable";
 import { ThemedDiagram } from "./DiagramFrame";
+import { PageActionsMenu } from "./PageActionsMenu";
 
 export function DocsView({
   page,
@@ -20,38 +22,45 @@ export function DocsView({
   page: DocPage;
   onNavigate: (slug: string, anchor?: string) => void;
 }) {
+  const pageMarkdown = useMemo(() => docPageToMarkdown(page), [page]);
+  const githubPageUrl = `${REPO_URL}/blob/main/${page.sourcePath}`;
+
   const index = DOC_PAGES.findIndex((p) => p.slug === page.slug);
   const prev = index > 0 ? DOC_PAGES[index - 1] : null;
   const next = index < DOC_PAGES.length - 1 ? DOC_PAGES[index + 1] : null;
 
   return (
     <article className="mx-auto max-w-3xl px-5 py-10 sm:px-8 sm:py-12">
-      {/* Breadcrumb */}
-      <nav
-        aria-label="Breadcrumb"
-        className="mb-6 flex flex-wrap items-center gap-2 font-mono text-[11px]"
-        style={{ color: "var(--text-muted)" }}
-      >
-        <span>Docs</span>
-        <span>/</span>
-        <span>{page.group}</span>
-        <span>/</span>
-        <span style={{ color: "var(--text-primary)" }}>{page.title}</span>
-      </nav>
-
       {/* Header */}
-      <header className="border-b pb-8" style={{ borderColor: "var(--border)" }}>
-        <h1 className="text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">
-          {page.title}
-        </h1>
+      <header
+        className="space-y-2.5 border-b pb-8"
+        style={{ borderColor: "var(--border)" }}
+      >
+        <p className="text-xs font-medium" style={{ color: "var(--accent)" }}>
+          {page.group}
+        </p>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">
+            {page.title}
+          </h1>
+          <PageActionsMenu
+            title={page.title}
+            markdown={pageMarkdown}
+            markdownUrl={`./docs/${page.slug}.md`}
+            githubUrl={githubPageUrl}
+          />
+        </div>
+
         <p
-          className="mt-3 text-sm leading-relaxed sm:text-[15px]"
+          className="text-sm leading-relaxed sm:text-[15px]"
           style={{ color: "var(--text-secondary)" }}
         >
           {page.description}
         </p>
+
         <div
-          className="mt-4 flex flex-wrap items-center gap-4 font-mono text-[11px]"
+          className="flex flex-wrap items-center gap-4 pt-1 font-mono text-[11px]"
           style={{ color: "var(--text-muted)" }}
         >
           <span>{page.readTime}</span>
@@ -62,7 +71,11 @@ export function DocsView({
       {/* Sections */}
       <div className="space-y-10 py-10">
         {page.sections.map((section) => (
-          <section key={section.id} id={section.id} className="scroll-mt-20 space-y-4">
+          <section
+            key={section.id}
+            id={section.id}
+            className="scroll-mt-20 space-y-4"
+          >
             <h2 className="text-xl font-semibold tracking-[-0.02em]">
               <a
                 href={`#/docs/${page.slug}#${section.id}`}
@@ -99,16 +112,10 @@ export function DocsView({
                 return (
                   <div
                     key={bIdx}
-                    className="rounded-lg border p-4"
+                    className="rounded-lg border px-4 py-3.5"
                     style={{
-                      backgroundColor:
-                        block.tone === "warning"
-                          ? "var(--bg-surface)"
-                          : "var(--accent-soft)",
-                      borderColor:
-                        block.tone === "warning"
-                          ? "var(--border-strong)"
-                          : "var(--accent)",
+                      backgroundColor: "var(--bg-rail)",
+                      borderColor: "var(--border)",
                     }}
                   >
                     <div className="flex items-start gap-3">
@@ -118,7 +125,7 @@ export function DocsView({
                           color:
                             block.tone === "warning"
                               ? "var(--text-primary)"
-                              : "var(--accent)",
+                              : "var(--text-muted)",
                         }}
                       />
                       <div className="space-y-1">
@@ -145,7 +152,7 @@ export function DocsView({
                       <li key={item} className="flex items-start gap-2.5">
                         <span
                           className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full"
-                          style={{ backgroundColor: "var(--accent)" }}
+                          style={{ backgroundColor: "var(--text-muted)" }}
                         />
                         <span>{item}</span>
                       </li>
@@ -190,7 +197,7 @@ export function DocsView({
             <button
               type="button"
               onClick={() => onNavigate(prev.slug)}
-              className="group rounded-lg border p-4 text-left transition hover:opacity-90"
+              className="group rounded-lg border p-4 text-left transition hover:border-[var(--border-strong)]"
               style={{
                 backgroundColor: "var(--bg-surface)",
                 borderColor: "var(--border)",
@@ -213,7 +220,7 @@ export function DocsView({
             <button
               type="button"
               onClick={() => onNavigate(next.slug)}
-              className="group rounded-lg border p-4 text-right transition hover:opacity-90"
+              className="group rounded-lg border p-4 text-right transition hover:border-[var(--border-strong)]"
               style={{
                 backgroundColor: "var(--bg-surface)",
                 borderColor: "var(--border)",
@@ -232,7 +239,7 @@ export function DocsView({
         </div>
 
         <a
-          href={`${REPO_URL}/blob/main/${page.sourcePath}`}
+          href={githubPageUrl}
           target="_blank"
           rel="noreferrer"
           className="inline-flex items-center gap-1 text-xs transition hover:opacity-80"
@@ -253,25 +260,43 @@ export function DocsRightToc({ page }: { page: DocPage }) {
 
   useEffect(() => {
     setActiveSection(page.sections[0]?.id ?? "");
-    const elements = page.sections
-      .map((s) => document.getElementById(s.id))
-      .filter((el): el is HTMLElement => el !== null);
-    if (elements.length === 0) return;
+    let rafId = 0;
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((e) => e.isIntersecting)
-          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (visible.length > 0 && visible[0].target.id) {
-          setActiveSection(visible[0].target.id);
+    const updateActive = () => {
+      rafId = 0;
+      const anchorY = window.innerHeight * 0.35;
+      let nextId = page.sections[0]?.id ?? "";
+
+      for (const section of page.sections) {
+        const el = document.getElementById(section.id);
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.top <= anchorY && rect.bottom >= anchorY) {
+          nextId = section.id;
+          break;
         }
-      },
-      { rootMargin: "-15% 0px -70% 0px", threshold: 0.01 },
-    );
+        if (rect.top <= anchorY) {
+          nextId = section.id;
+        }
+      }
 
-    for (const el of elements) observer.observe(el);
-    return () => observer.disconnect();
+      setActiveSection((prev) => (prev === nextId ? prev : nextId));
+    };
+
+    const onScrollOrResize = () => {
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(updateActive);
+      }
+    };
+
+    updateActive();
+    window.addEventListener("scroll", onScrollOrResize, { passive: true });
+    window.addEventListener("resize", onScrollOrResize, { passive: true });
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener("scroll", onScrollOrResize);
+      window.removeEventListener("resize", onScrollOrResize);
+    };
   }, [page]);
 
   return (
@@ -301,7 +326,7 @@ export function DocsRightToc({ page }: { page: DocPage }) {
                 }}
                 className="-ml-px block border-l-2 py-1 pl-3 text-xs transition"
                 style={{
-                  borderColor: active ? "var(--accent)" : "transparent",
+                  borderColor: active ? "var(--text-primary)" : "transparent",
                   color: active
                     ? "var(--text-primary)"
                     : "var(--text-secondary)",

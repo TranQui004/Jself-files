@@ -19,6 +19,7 @@ If the user asks you to set up, configure, secure, or deploy Jself-files, read a
 - `src/node/` — Node.js 22 adapters (`d1-sqlite.ts`, `storage-local.ts`, `storage-s3.ts`, `server.ts`) for Docker self-hosting.
 - `src/client/` — React SPA + Web Worker (`src/client/workers/crypto.worker.ts`) for streaming SHA-256 and chunked AES-256-GCM encryption/decryption.
 - `migrations/` — Sequential D1/SQLite migrations (`0001`–`0005`).
+- `CHANGELOG.md` — Canonical non-UI release history (mirrored in `website/src/data/changelog.ts`).
 - `public/_headers` — Security headers & CSP for Cloudflare Workers Static Assets.
 - `scripts/setup-cf-alerts.mjs` — Cross-platform Cloudflare billing alert & R2 lifecycle script.
 - `scripts/verify-deploy.mjs` — Post-deploy health & security smoke test.
@@ -47,3 +48,4 @@ pnpm run db:migrate:local # Apply D1 migrations locally
 6. **Keep `public/_headers` CSP compatible with E2EE, hashing & previews:** `'wasm-unsafe-eval'` in `script-src` for `hash-wasm` Web Worker SHA-256 hashing (keeps JS `eval()` blocked), `blob:` for `img-src`/`media-src`/`worker-src`, `frame-src 'self'` for inline PDF previews, and `object-src 'none'`.
 7. **Never log raw IPs, passcodes, API keys, or link passwords.** Rate-limit buckets store SHA-256 hashes only.
 8. **Never auto-preview limited-download (burn-after-reading) files on `/f/:id`**, or opening the share page will consume the download slot before the user clicks Download.
+9. **Keep `CHANGELOG.md` and `website/src/data/changelog.ts` updated** for every notable non-UI change (features, security hardening, DB migrations, storage/sync, backup/upgrade safety, or API/CLI changes). Pure visual/CSS restyles are excluded.

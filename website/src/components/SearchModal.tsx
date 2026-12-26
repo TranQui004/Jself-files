@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, FileText, Search, X } from "lucide-react";
 import { DOC_PAGES } from "../data/docs";
+import { CHANGELOG_RELEASES } from "../data/changelog";
 
 interface SearchResult {
   slug: string;
@@ -55,6 +56,21 @@ export function SearchModal({
         });
       }
     }
+    rows.push({
+      slug: "changelog",
+      title: "Changelog",
+      subtitle: "Notable non-UI updates, migrations, security & ops changes",
+      group: "Releases",
+    });
+    for (const rel of CHANGELOG_RELEASES) {
+      rows.push({
+        slug: "changelog",
+        anchor: rel.slug,
+        title: `v${rel.version} — ${rel.title}`,
+        subtitle: `${rel.date} · ${rel.summary}`,
+        group: "Changelog",
+      });
+    }
     return rows;
   }, []);
 
@@ -76,7 +92,7 @@ export function SearchModal({
   return (
     <div
       className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-20 sm:pt-28"
-      style={{ backgroundColor: "rgba(0, 0, 0, 0.55)", backdropFilter: "blur(3px)" }}
+      style={{ backgroundColor: "rgba(0, 0, 0, 0.55)" }}
       onClick={onClose}
     >
       <div

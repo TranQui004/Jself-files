@@ -45,6 +45,9 @@ jobs:
       - name: Run Vitest suite
         run: pnpm test
 
+      - name: Run Node.js SQLite migration & backup tests
+        run: pnpm run test:node
+
       - name: Build Cloudflare & Node.js targets
         run: pnpm run build:all
 

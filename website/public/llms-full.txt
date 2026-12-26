@@ -63,6 +63,8 @@ node scripts/setup-cf-alerts.mjs --bucket jself-files-bucket
 node scripts/verify-deploy.mjs https://<your-worker>.<subdomain>.workers.dev
 ```
 
+Upgrades & backups: R2 blobs are immutable and untouched across deploys. Apply new D1 migrations explicitly before `wrangler deploy`, and use `cf d1 export` or D1 Time Travel for database backups.
+
 ---
 
 ## 4. Manual Setup: Docker & Node.js 22 Self-Hosting
@@ -92,6 +94,8 @@ files.example.com {
   reverse_proxy 127.0.0.1:8787
 }
 ```
+
+Upgrades & backups: Content-addressed blobs in `/data/blobs/` are untouched on upgrades. When pending migrations exist on an existing database, startup automatically runs a WAL-safe `VACUUM INTO` snapshot into `/data/backups/jself-files.pre-*.sqlite` (keeping the 5 most recent) before applying each migration in a transaction (rolling back and exiting on failure before server/GC start). For manual hot backups, use `VACUUM INTO` via `node:sqlite` alongside `rsync`/`restic` for `/data/blobs/`. Note that `#k=` Zero-Knowledge E2EE keys never touch the server.
 
 ---
 
@@ -139,5 +143,19 @@ Optional multipart fields: `expire` (`60`–`31536000`, `0`, or `forever`), `max
 pnpm run check:secrets
 pnpm run typecheck
 pnpm test
+pnpm run test:node
 pnpm run build:all
 ```
+
+---
+
+## 9. Changelog (Notable Non-UI Updates)
+
+Canonical file: https://github.com/TranQui004/Jself-files/blob/main/CHANGELOG.md
+Interactive view: https://tranqui004.github.io/Jself-files/#/changelog
+
+Only important non-UI changes (backend, security, migrations, storage/sync, backup/upgrade safety, API/CLI) are recorded. Pure visual or CSS restyles are excluded.
+
+- **v0.1.2 (2026-12-26) — Pre-Migration SQLite Auto-Backups & Upgrade Safety** *(Migration: None)*: Automatic WAL-safe `VACUUM INTO` snapshot into `/data/backups/jself-files.pre-*.sqlite` (last 5 retained) before applying pending migrations; rollback + close + exit on failure before HTTP server/GC start; automated `pnpm run test:node` suite in CI.
+- **v0.1.1 (2026-12-25) — R2 ↔ D1 Sync, D1 Free-Tier Efficiency & Security Hardening** *(Migration: `0005_d1_indexes.sql`)*: Hourly GC `BUCKET.list()` reconciliation, lazy `410 Gone` self-healing, manual Sync R2, D1 indexes + batched writes + 5-min API key throttle, `password_hash`-bound unlock tokens, server-peppered rate-limit keys, `.css` attachment forcing, isolated inline PDF CSP, `'wasm-unsafe-eval'` for `hash-wasm`, external `/theme-init.js`, client-side Office previews (`.docx`/`.xlsx`/`.pptx`/`.csv`), and decimal SI `9.0 GB` formatting.
+- **v0.1.0 (2026-12-25) — Initial Release** *(Migrations: `0001_init.sql` – `0004_rate_limits.sql`)*: Dual-runtime Cloudflare Workers + Docker/Node.js 22 core, streaming SHA-256 deduplication, Zero-Knowledge & Vault Convergent E2EE, `POST /api/v1/upload`, scoped `jself_` API keys, ShareX `.sxcu` export, hard `9.0 GB` Quota Guard, hourly Cron GC, and setup/verify scripts.

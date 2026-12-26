@@ -21,6 +21,8 @@ import { CodeBlock } from "./components/CodeBlock";
 import { Reveal } from "./components/Reveal";
 import { SearchModal } from "./components/SearchModal";
 import { DocsRightToc, DocsView } from "./components/DocsView";
+import { ChangelogRightToc, ChangelogView } from "./components/ChangelogView";
+import { LATEST_VERSION } from "./data/changelog";
 import { useScrollProgress } from "./hooks/useReveal";
 import { DOC_GROUPS, DOC_PAGES, getDocPage } from "./data/docs";
 import {
@@ -38,14 +40,22 @@ import {
 
 type Route =
   | { view: "landing" }
-  | { view: "docs"; slug: string; anchor?: string };
+  | { view: "docs"; slug: string; anchor?: string }
+  | { view: "changelog"; anchor?: string };
 
 function parseHash(): Route {
   const raw = window.location.hash || "";
+  if (raw.startsWith("#/changelog")) {
+    const [, anchorPart] = raw.slice("#/changelog".length).split("#");
+    return { view: "changelog", anchor: anchorPart || undefined };
+  }
   if (raw.startsWith("#/docs")) {
     const rest = raw.slice("#/docs".length);
     const [pathPart, anchorPart] = rest.split("#");
     const slug = pathPart.replace(/^\/+/, "").split("/")[0] || DOC_PAGES[0].slug;
+    if (slug === "changelog") {
+      return { view: "changelog", anchor: anchorPart || undefined };
+    }
     return { view: "docs", slug, anchor: anchorPart || undefined };
   }
   return { view: "landing" };
@@ -87,10 +97,10 @@ export function App() {
     }
   }, []);
 
-  const navigateDoc = useCallback((slug: string, anchor?: string) => {
+  const navigateChangelog = useCallback((anchor?: string) => {
     setMobileMenuOpen(false);
-    window.location.hash = anchor ? `#/docs/${slug}#${anchor}` : `#/docs/${slug}`;
-    setRoute({ view: "docs", slug, anchor });
+    window.location.hash = anchor ? `#/changelog#${anchor}` : "#/changelog";
+    setRoute({ view: "changelog", anchor });
     if (anchor) {
       window.setTimeout(() => {
         document.getElementById(anchor)?.scrollIntoView({ behavior: "smooth" });
@@ -99,6 +109,26 @@ export function App() {
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
   }, []);
+
+  const navigateDoc = useCallback(
+    (slug: string, anchor?: string) => {
+      if (slug === "changelog") {
+        navigateChangelog(anchor);
+        return;
+      }
+      setMobileMenuOpen(false);
+      window.location.hash = anchor ? `#/docs/${slug}#${anchor}` : `#/docs/${slug}`;
+      setRoute({ view: "docs", slug, anchor });
+      if (anchor) {
+        window.setTimeout(() => {
+          document.getElementById(anchor)?.scrollIntoView({ behavior: "smooth" });
+        }, 60);
+      } else {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    },
+    [navigateChangelog],
+  );
 
   useEffect(() => {
     const onHashChange = () => setRoute(parseHash());
@@ -118,28 +148,46 @@ export function App() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  // Scroll-spy for Landing nav
+  // Scroll-spy for Landing nav (symmetric on scroll down & up)
   useEffect(() => {
     if (route.view !== "landing") return;
-    const elements = LANDING_NAV.map((item) => document.getElementById(item.id)).filter(
-      (el): el is HTMLElement => el !== null,
-    );
-    if (elements.length === 0) return;
+    let rafId = 0;
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((e) => e.isIntersecting)
-          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (visible.length > 0 && visible[0].target.id) {
-          setActiveLandingId(visible[0].target.id);
+    const updateActiveNav = () => {
+      rafId = 0;
+      const anchorY = window.innerHeight * 0.35;
+      let nextId = LANDING_NAV[0]?.id ?? "overview";
+
+      for (const item of LANDING_NAV) {
+        const el = document.getElementById(item.id);
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.top <= anchorY && rect.bottom >= anchorY) {
+          nextId = item.id;
+          break;
         }
-      },
-      { rootMargin: "-20% 0px -65% 0px", threshold: 0.01 },
-    );
+        if (rect.top <= anchorY) {
+          nextId = item.id;
+        }
+      }
 
-    for (const el of elements) observer.observe(el);
-    return () => observer.disconnect();
+      setActiveLandingId((prev) => (prev === nextId ? prev : nextId));
+    };
+
+    const onScrollOrResize = () => {
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(updateActiveNav);
+      }
+    };
+
+    updateActiveNav();
+    window.addEventListener("scroll", onScrollOrResize, { passive: true });
+    window.addEventListener("resize", onScrollOrResize, { passive: true });
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener("scroll", onScrollOrResize);
+      window.removeEventListener("resize", onScrollOrResize);
+    };
   }, [route.view]);
 
   const copyPrompt = async () => {
@@ -329,6 +377,14 @@ export function App() {
                   {doc.label} →
                 </button>
               ))}
+              <button
+                type="button"
+                onClick={() => navigateChangelog()}
+                className="rounded-md px-3 py-2 text-left text-xs font-medium"
+                style={{ color: "var(--text-primary)" }}
+              >
+                Changelog · v{LATEST_VERSION} →
+              </button>
             </div>
           )}
         </div>
@@ -407,6 +463,42 @@ export function App() {
                 Docs
               </button>
             </div>
+          </div>
+
+          {/* Changelog Link */}
+          <div className="px-4 pb-3">
+            <button
+              type="button"
+              onClick={() => navigateChangelog()}
+              className="flex h-8 w-full items-center justify-between rounded-md border px-2.5 text-xs font-medium transition hover:opacity-90"
+              style={{
+                backgroundColor:
+                  route.view === "changelog"
+                    ? "var(--bg-elevated)"
+                    : "var(--bg-surface)",
+                borderColor:
+                  route.view === "changelog"
+                    ? "var(--accent)"
+                    : "var(--border)",
+                color:
+                  route.view === "changelog"
+                    ? "var(--text-primary)"
+                    : "var(--text-secondary)",
+              }}
+            >
+              <span>Changelog</span>
+              <span
+                className="font-mono text-[10.5px] tabular-nums"
+                style={{
+                  color:
+                    route.view === "changelog"
+                      ? "var(--accent)"
+                      : "var(--text-muted)",
+                }}
+              >
+                v{LATEST_VERSION}
+              </span>
+            </button>
           </div>
 
           {/* Search Trigger */}
@@ -566,7 +658,9 @@ export function App() {
 
         {/* Center Main Canvas */}
         <main className="min-w-0 flex-1">
-          {route.view === "docs" ? (
+          {route.view === "changelog" ? (
+            <ChangelogView />
+          ) : route.view === "docs" ? (
             <DocsView page={activeDocPage} onNavigate={navigateDoc} />
           ) : (
             <>
@@ -898,12 +992,12 @@ export function App() {
 
                   <Reveal>
                     <div
-                      className="hairline-grid grid overflow-hidden rounded-xl border lg:grid-cols-12"
+                      className="hairline-grid grid grid-cols-1 overflow-hidden rounded-xl border lg:grid-cols-12"
                       style={{ borderColor: "var(--border)" }}
                     >
                       {/* Tile 1: CLI & ShareX */}
                       <div
-                        className="flex flex-col justify-between gap-4 p-6 lg:col-span-6"
+                        className="flex min-w-0 flex-col justify-between gap-4 p-4 sm:p-6 lg:col-span-6"
                         style={{ backgroundColor: "var(--bg-surface)" }}
                       >
                         <div className="space-y-1.5">
@@ -933,7 +1027,7 @@ export function App() {
 
                       {/* Tile 2: Built-in Viewer & Encryption Modes Matrix */}
                       <div
-                        className="flex flex-col justify-between gap-4 p-6 lg:col-span-6"
+                        className="flex min-w-0 flex-col justify-between gap-4 p-4 sm:p-6 lg:col-span-6"
                         style={{ backgroundColor: "var(--bg-surface)" }}
                       >
                         <div className="space-y-1.5">
@@ -1161,6 +1255,7 @@ export function App() {
                     <div className="space-y-2.5">
                       <p className="font-medium">Project</p>
                       <ul className="space-y-2" style={{ color: "var(--text-secondary)" }}>
+                        <li><button type="button" onClick={() => navigateChangelog()}>Changelog</button></li>
                         <li><a href={REPO_URL} target="_blank" rel="noreferrer">GitHub Repo</a></li>
                         <li><a href="./llms.txt" target="_blank" rel="noreferrer">llms.txt</a></li>
                         <li><a href="./llms-full.txt" target="_blank" rel="noreferrer">llms-full.txt</a></li>
@@ -1197,7 +1292,9 @@ export function App() {
             borderColor: "var(--border)",
           }}
         >
-          {route.view === "docs" ? (
+          {route.view === "changelog" ? (
+            <ChangelogRightToc />
+          ) : route.view === "docs" ? (
             <DocsRightToc page={activeDocPage} />
           ) : (
             <>
@@ -1246,15 +1343,19 @@ export function App() {
                 style={{ borderColor: "var(--border)" }}
               />
 
-              <div className="flex items-center gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => navigateChangelog()}
+                className="flex items-center gap-2 text-left text-xs transition hover:opacity-80"
+              >
                 <span
                   className="h-1.5 w-1.5 rounded-full"
                   style={{ backgroundColor: "var(--accent)" }}
                 />
                 <span style={{ color: "var(--text-secondary)" }}>
-                  Private by default · v0.1.0
+                  Private by default · v{LATEST_VERSION}
                 </span>
-              </div>
+              </button>
 
               <div className="mt-auto pt-6">
                 <button
