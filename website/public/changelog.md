@@ -17,6 +17,10 @@ Hardens self-hosted Docker and Node.js 22 upgrades by snapshotting SQLite before
 ### Added
 - Automatic WAL-safe `VACUUM INTO` snapshot written to `/data/backups/jself-files.pre-*.sqlite` (retaining the 5 most recent) whenever pending migrations exist on an existing SQLite database.
 - Automated Node.js SQLite migration, backup, rollback, and retention test suite (`pnpm run test:node` via `scripts/test-node-sqlite.mjs`), wired into `pnpm run check` and GitHub Actions CI.
+- Batch-scoped **Copy all links** action in the Upload workspace for multi-file uploads (copies only full URLs from the same upload batch).
+
+### Fixed
+- Fixed an infinite re-fetch/loading flicker loop in the Workspace **Files** tab (`DashboardPage.tsx`) caused by `stats` in the load effect dependency array, preventing unnecessary D1 reads.
 
 ### Upgrade & Ops
 - Failed startup migrations execute `ROLLBACK`, close the SQLite handle cleanly, and exit before the HTTP server or hourly GC loop starts so a broken schema can never run GC.

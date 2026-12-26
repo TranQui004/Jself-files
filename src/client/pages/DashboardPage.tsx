@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Check,
   Copy,
@@ -71,6 +71,8 @@ export function DashboardPage({
   const [runningGc, setRunningGc] = useState(false);
   const [gcResult, setGcResult] = useState<GcResult | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const hasStatsRef = useRef(false);
+  const loadSeqRef = useRef(0);
 
   useEffect(() => {
     const t = window.setTimeout(() => setDebouncedSearch(search.trim()), 300);
@@ -78,6 +80,7 @@ export function DashboardPage({
   }, [search]);
 
   const loadFiles = useCallback(async () => {
+    const seq = ++loadSeqRef.current;
     setLoading(true);
     setError(null);
     try {
@@ -86,13 +89,18 @@ export function DashboardPage({
         q: debouncedSearch || undefined,
         limit: 100,
       });
+      if (seq !== loadSeqRef.current) return;
       setItems(res.items);
       setStats(res.stats);
+      hasStatsRef.current = true;
       onStatsUpdated(res.stats);
     } catch (err) {
+      if (seq !== loadSeqRef.current) return;
       setError(err instanceof ApiError ? err.message : "Failed to load files.");
     } finally {
-      setLoading(false);
+      if (seq === loadSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, [filter, onStatsUpdated, debouncedSearch]);
 
@@ -108,10 +116,10 @@ export function DashboardPage({
   useEffect(() => {
     if (activeTab === "files") {
       void loadFiles();
-    } else if (activeTab === "storage" && !stats) {
+    } else if (activeTab === "storage" && !hasStatsRef.current) {
       void loadFiles();
     }
-  }, [activeTab, loadFiles, stats]);
+  }, [activeTab, loadFiles]);
 
   useEffect(() => {
     if (activeTab === "keys") {
@@ -177,6 +185,7 @@ export function DashboardPage({
       const res = await triggerAdminGc();
       setGcResult(res.gc);
       setStats(res.stats);
+      hasStatsRef.current = true;
       onStatsUpdated(res.stats);
       if (res.gc.missingLinksPurged > 0 || res.gc.missingBlobsPurged > 0) {
         setSyncNotice(

@@ -18,6 +18,7 @@ import { formatBytes } from "../lib/format";
 
 interface QueueItem {
   localId: string;
+  batchId: string;
   filename: string;
   sizeBytes: number;
   phase:
@@ -101,27 +102,13 @@ export function UploadWorkspace({
   }, []);
 
   const processFile = useCallback(
-    async (file: File) => {
-      const localId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    async (file: File, localId: string) => {
       const controller = new AbortController();
       controllersRef.current.set(localId, controller);
 
       const activeMode = encryptionMode;
       const activePassword = linkPassword.trim() || null;
       const activeVaultSecret = vaultSecret;
-
-      setQueue((prev) => [
-        {
-          localId,
-          filename: file.name || "pasted-file.bin",
-          sizeBytes: file.size,
-          phase: activeMode === "e2ee_random" ? "encrypting" : "hashing",
-          progress: 0,
-          encryptionMode: activeMode,
-          passwordProtected: Boolean(activePassword),
-        },
-        ...prev,
-      ]);
 
       try {
         if (file.size <= 0) {
@@ -284,11 +271,40 @@ export function UploadWorkspace({
 
   const handleFiles = useCallback(
     (files: FileList | File[]) => {
-      Array.from(files).forEach((file) => {
-        void processFile(file);
-      });
+      const list = Array.from(files);
+      if (list.length === 0) return;
+
+      const batchId = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const activeMode = encryptionMode;
+      const activePassword = Boolean(linkPassword.trim());
+
+      const entries = list.map((file, idx) => ({
+        file,
+        localId: `${batchId}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+      }));
+
+      setQueue((prev) => [
+        ...entries.map(({ file, localId }) => ({
+          localId,
+          batchId,
+          filename: file.name || "pasted-file.bin",
+          sizeBytes: file.size,
+          phase:
+            activeMode === "e2ee_random"
+              ? ("encrypting" as const)
+              : ("hashing" as const),
+          progress: 0,
+          encryptionMode: activeMode,
+          passwordProtected: activePassword,
+        })),
+        ...prev,
+      ]);
+
+      for (const { file, localId } of entries) {
+        void processFile(file, localId);
+      }
     },
-    [processFile],
+    [encryptionMode, linkPassword, processFile],
   );
 
   useEffect(() => {
@@ -320,6 +336,27 @@ export function UploadWorkspace({
       // Ignored
     }
   };
+
+  const toFullUrl = (shareUrl: string) => {
+    try {
+      return new URL(shareUrl, window.location.origin).href;
+    } catch {
+      return shareUrl;
+    }
+  };
+
+  const batches = queue.reduce<{ batchId: string; items: QueueItem[] }[]>(
+    (acc, item) => {
+      const existing = acc.find((b) => b.batchId === item.batchId);
+      if (existing) {
+        existing.items.push(item);
+      } else {
+        acc.push({ batchId: item.batchId, items: [item] });
+      }
+      return acc;
+    },
+    [],
+  );
 
   const activeTtlLabel =
     TTL_PRESETS.find((p) => p.seconds === ttlSeconds)?.label ?? "24h";
@@ -712,171 +749,230 @@ export function UploadWorkspace({
         </div>
       </div>
 
-      {/* Active Transfer Queue */}
-      {queue.length > 0 && (
-        <div
-          className="divide-y overflow-hidden rounded-xl border"
-          style={{
-            backgroundColor: "var(--bg-surface)",
-            borderColor: "var(--border)",
-            boxShadow: "var(--card-shadow)",
-          }}
-        >
-          {queue.map((item) => (
-            <div
-              key={item.localId}
-              className="px-4 py-3.5"
-              style={{ borderColor: "var(--border)" }}
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0 flex-1">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span
-                      className="min-w-0 flex-1 truncate text-xs font-medium"
-                      title={item.filename}
-                    >
-                      {item.filename}
-                    </span>
-                    <span
-                      className="shrink-0 font-mono text-[11px] tabular-nums"
-                      style={{ color: "var(--text-muted)" }}
-                    >
-                      {formatBytes(item.sizeBytes)}
-                    </span>
-                  </div>
-                  {(item.deduplicated ||
-                    item.encryptionMode !== "none" ||
-                    item.passwordProtected) && (
-                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                      {item.phase === "done" && item.deduplicated && (
-                        <span
-                          className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-medium uppercase"
-                          style={{
-                            backgroundColor: "var(--accent-soft)",
-                            color: "var(--accent)",
-                          }}
-                        >
-                          <span
-                            className="h-1.5 w-1.5 rounded-full"
-                            style={{ backgroundColor: "var(--accent)" }}
-                          />
-                          Dedup · 0 B
-                        </span>
-                      )}
-                      {item.encryptionMode !== "none" && (
-                        <span
-                          className="font-mono text-[10px] uppercase"
-                          style={{ color: "var(--text-muted)" }}
-                        >
-                          E2EE
-                        </span>
-                      )}
-                      {item.passwordProtected && (
-                        <span
-                          className="font-mono text-[10px] uppercase"
-                          style={{ color: "var(--text-muted)" }}
-                        >
-                          Locked
-                        </span>
-                      )}
-                    </div>
-                  )}
+      {/* Active Transfer Queue (grouped by upload batch) */}
+      {batches.length > 0 && (
+        <div className="space-y-3">
+          {batches.map((batch) => {
+            const doneLinks = batch.items
+              .filter((item) => item.phase === "done" && item.link)
+              .map((item) => toFullUrl(item.link!.shareUrl));
+            const showCopyAll = batch.items.length > 1 && doneLinks.length >= 2;
+            const batchCopyKey = `batch:${batch.batchId}`;
 
-                  {item.phase !== "done" && item.phase !== "error" && (
-                    <div className="mt-2.5 flex items-center gap-2.5">
-                      <div
-                        className="h-1.5 flex-1 overflow-hidden rounded-full"
-                        style={{ backgroundColor: "var(--border)" }}
-                      >
-                        <div
-                          className="h-full rounded-full transition-all duration-150"
-                          style={{
-                            width: `${Math.max(4, item.progress)}%`,
-                            backgroundColor: "var(--accent)",
-                          }}
-                        />
+            return (
+              <div
+                key={batch.batchId}
+                className="overflow-hidden rounded-xl border"
+                style={{
+                  backgroundColor: "var(--bg-surface)",
+                  borderColor: "var(--border)",
+                  boxShadow: "var(--card-shadow)",
+                }}
+              >
+                <div className="divide-y" style={{ borderColor: "var(--border)" }}>
+                  {batch.items.map((item) => (
+                    <div
+                      key={item.localId}
+                      className="px-4 py-3.5"
+                      style={{ borderColor: "var(--border)" }}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span
+                              className="min-w-0 flex-1 truncate text-xs font-medium"
+                              title={item.filename}
+                            >
+                              {item.filename}
+                            </span>
+                            <span
+                              className="shrink-0 font-mono text-[11px] tabular-nums"
+                              style={{ color: "var(--text-muted)" }}
+                            >
+                              {formatBytes(item.sizeBytes)}
+                            </span>
+                          </div>
+                          {(item.deduplicated ||
+                            item.encryptionMode !== "none" ||
+                            item.passwordProtected) && (
+                            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                              {item.phase === "done" && item.deduplicated && (
+                                <span
+                                  className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-medium uppercase"
+                                  style={{
+                                    backgroundColor: "var(--accent-soft)",
+                                    color: "var(--accent)",
+                                  }}
+                                >
+                                  <span
+                                    className="h-1.5 w-1.5 rounded-full"
+                                    style={{ backgroundColor: "var(--accent)" }}
+                                  />
+                                  Dedup · 0 B
+                                </span>
+                              )}
+                              {item.encryptionMode !== "none" && (
+                                <span
+                                  className="font-mono text-[10px] uppercase"
+                                  style={{ color: "var(--text-muted)" }}
+                                >
+                                  E2EE
+                                </span>
+                              )}
+                              {item.passwordProtected && (
+                                <span
+                                  className="font-mono text-[10px] uppercase"
+                                  style={{ color: "var(--text-muted)" }}
+                                >
+                                  Locked
+                                </span>
+                              )}
+                            </div>
+                          )}
+
+                          {item.phase !== "done" && item.phase !== "error" && (
+                            <div className="mt-2.5 flex items-center gap-2.5">
+                              <div
+                                className="h-1.5 flex-1 overflow-hidden rounded-full"
+                                style={{ backgroundColor: "var(--border)" }}
+                              >
+                                <div
+                                  className="h-full rounded-full transition-all duration-150"
+                                  style={{
+                                    width: `${Math.max(4, item.progress)}%`,
+                                    backgroundColor: "var(--accent)",
+                                  }}
+                                />
+                              </div>
+                              <span
+                                className="inline-flex shrink-0 items-center gap-1 font-mono text-[10px] uppercase tabular-nums"
+                                style={{ color: "var(--text-secondary)" }}
+                              >
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                                {item.phase === "hashing" && `HASH ${item.progress}%`}
+                                {item.phase === "encrypting" && `ENC ${item.progress}%`}
+                                {item.phase === "checking" && "CHECK"}
+                                {item.phase === "uploading" && `PUT ${item.progress}%`}
+                                {item.phase === "finalizing" && "COMMIT"}
+                              </span>
+                            </div>
+                          )}
+
+                          {item.phase === "error" && (
+                            <p
+                              className="mt-1 text-xs"
+                              style={{ color: "var(--danger)" }}
+                            >
+                              {item.error}
+                            </p>
+                          )}
+
+                          {item.phase === "done" && item.link && (
+                            <div className="mt-2 flex flex-wrap items-center gap-2">
+                              <a
+                                href={item.link.shareUrl}
+                                className="max-w-full truncate font-mono text-[11px] underline underline-offset-2 transition hover:opacity-80"
+                                style={{ color: "var(--text-primary)" }}
+                              >
+                                {toFullUrl(item.link.shareUrl)}
+                              </a>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  copyText(
+                                    item.localId,
+                                    toFullUrl(item.link!.shareUrl),
+                                  )
+                                }
+                                className="inline-flex h-6 items-center gap-1 rounded-md px-2 text-[11px] font-medium transition hover:opacity-90"
+                                style={{
+                                  backgroundColor: "var(--cta-bg)",
+                                  color: "var(--cta-fg)",
+                                }}
+                              >
+                                {copiedId === item.localId ? (
+                                  <>
+                                    <Check className="h-3 w-3" />
+                                    Copied
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy className="h-3 w-3" />
+                                    Copy
+                                  </>
+                                )}
+                              </button>
+                            </div>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            item.phase !== "done" && item.phase !== "error"
+                              ? cancelItem(item.localId)
+                              : setQueue((prev) =>
+                                  prev.filter((x) => x.localId !== item.localId),
+                                )
+                          }
+                          title={
+                            item.phase !== "done" && item.phase !== "error"
+                              ? "Cancel"
+                              : "Dismiss"
+                          }
+                          className="rounded-md p-1 transition hover:opacity-80"
+                          style={{ color: "var(--text-muted)" }}
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
                       </div>
-                      <span
-                        className="inline-flex shrink-0 items-center gap-1 font-mono text-[10px] uppercase tabular-nums"
-                        style={{ color: "var(--text-secondary)" }}
-                      >
-                        <Loader2 className="h-3 w-3 animate-spin" />
-                        {item.phase === "hashing" && `HASH ${item.progress}%`}
-                        {item.phase === "encrypting" && `ENC ${item.progress}%`}
-                        {item.phase === "checking" && "CHECK"}
-                        {item.phase === "uploading" && `PUT ${item.progress}%`}
-                        {item.phase === "finalizing" && "COMMIT"}
-                      </span>
                     </div>
-                  )}
-
-                  {item.phase === "error" && (
-                    <p
-                      className="mt-1 text-xs"
-                      style={{ color: "var(--danger)" }}
-                    >
-                      {item.error}
-                    </p>
-                  )}
-
-                  {item.phase === "done" && item.link && (
-                    <div className="mt-2 flex flex-wrap items-center gap-2">
-                      <a
-                        href={item.link.shareUrl}
-                        className="max-w-full truncate font-mono text-[11px] underline underline-offset-2 transition hover:opacity-80"
-                        style={{ color: "var(--text-primary)" }}
-                      >
-                        {item.link.shareUrl}
-                      </a>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          copyText(item.localId, item.link!.shareUrl)
-                        }
-                        className="inline-flex h-6 items-center gap-1 rounded-md px-2 text-[11px] font-medium transition hover:opacity-90"
-                        style={{
-                          backgroundColor: "var(--cta-bg)",
-                          color: "var(--cta-fg)",
-                        }}
-                      >
-                        {copiedId === item.localId ? (
-                          <>
-                            <Check className="h-3 w-3" />
-                            Copied
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="h-3 w-3" />
-                            Copy
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  )}
+                  ))}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    item.phase !== "done" && item.phase !== "error"
-                      ? cancelItem(item.localId)
-                      : setQueue((prev) =>
-                          prev.filter((x) => x.localId !== item.localId),
-                        )
-                  }
-                  title={
-                    item.phase !== "done" && item.phase !== "error"
-                      ? "Cancel"
-                      : "Dismiss"
-                  }
-                  className="rounded-md p-1 transition hover:opacity-80"
-                  style={{ color: "var(--text-muted)" }}
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
+                {showCopyAll && (
+                  <div
+                    className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2.5"
+                    style={{
+                      backgroundColor: "var(--bg-rail)",
+                      borderColor: "var(--border)",
+                    }}
+                  >
+                    <span
+                      className="font-mono text-[11px]"
+                      style={{ color: "var(--text-secondary)" }}
+                    >
+                      {doneLinks.length} full links in this upload
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void copyText(batchCopyKey, doneLinks.join("\n"))
+                      }
+                      className="inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition hover:opacity-90"
+                      style={{
+                        backgroundColor: "var(--cta-bg)",
+                        borderColor: "var(--cta-bg)",
+                        color: "var(--cta-fg)",
+                      }}
+                    >
+                      {copiedId === batchCopyKey ? (
+                        <>
+                          <Check className="h-3.5 w-3.5" />
+                          Copied {doneLinks.length} links
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3.5 w-3.5" />
+                          Copy all links below
+                        </>
+                      )}
+                    </button>
+                  </div>
+                )}
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </section>
