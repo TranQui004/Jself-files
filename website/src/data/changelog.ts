@@ -19,7 +19,7 @@ export const CHANGELOG_RELEASES: ChangelogRelease[] = [
     displayDate: "December 26, 2026",
     title: "Pre-Migration SQLite Auto-Backups",
     summary:
-      "Docker and Node.js 22 upgrades now take an automatic WAL-safe **`VACUUM INTO` snapshot** in `/data/backups/` (keeping the 5 most recent) before running pending migrations, with **`pnpm run test:node`** in CI. Also fixes the Workspace **Files** tab infinite reload loop (reducing D1 reads) and adds batch-scoped **Copy all links** for multi-file uploads.",
+      "Docker and Node.js 22 upgrades now take an automatic WAL-safe **`VACUUM INTO` snapshot** in `/data/backups/` (keeping the 5 most recent) before running pending migrations, with **`pnpm run test:node`** in CI. Also fixes the Workspace **Files** tab infinite reload loop, adds batch-scoped **Copy all links**, and fixes the **`setup-cf-alerts.mjs`** R2 alert threshold unit (bytes instead of GB).",
     migration: "None",
     keywords: [
       "backup",

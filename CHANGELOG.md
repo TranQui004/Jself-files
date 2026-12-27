@@ -21,6 +21,7 @@ Hardens self-hosted Docker and Node.js 22 upgrades by snapshotting SQLite before
 
 ### Fixed
 - Fixed an infinite re-fetch/loading flicker loop in the Workspace **Files** tab (`DashboardPage.tsx`) caused by `stats` in the load effect dependency array, preventing unnecessary D1 reads.
+- Fixed `scripts/setup-cf-alerts.mjs` passing raw GB (`"8"`) instead of bytes (`"8000000000"`) to Cloudflare `billing_usage_alert` (`r2_storage`), and added automatic in-place updates for existing misconfigured policies.
 
 ### Upgrade & Ops
 - Failed startup migrations execute `ROLLBACK`, close the SQLite handle cleanly, and exit before the HTTP server or hourly GC loop starts so a broken schema can never run GC.

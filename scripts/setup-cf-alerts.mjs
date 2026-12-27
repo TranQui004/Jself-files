@@ -96,6 +96,12 @@ function main() {
     throw new Error("Could not detect email from `cf auth whoami`. Pass --email.");
   }
 
+  const r2LimitGb = Number(opts.r2GbLimit);
+  if (!Number.isFinite(r2LimitGb) || r2LimitGb <= 0) {
+    throw new Error(`Invalid --r2-gb-limit value: ${opts.r2GbLimit}`);
+  }
+  const r2LimitBytes = String(Math.round(r2LimitGb * 1_000_000_000));
+
   console.log(
     JSON.stringify({
       account: whoami.accounts?.[0]?.id,
@@ -103,6 +109,7 @@ function main() {
       bucket: opts.bucket,
       spendLimitUsd: opts.spendLimit,
       r2StorageGbLimit: opts.r2GbLimit,
+      r2StorageLimitBytes: r2LimitBytes,
       dryRun: opts.dryRun,
     }),
   );
@@ -110,10 +117,10 @@ function main() {
   // 1. Check existing policies (idempotent)
   const listRes = runCf(invoker, ["alerting", "policies", "list"]);
   const existing = JSON.parse(listRes.stdout || "[]");
-  const existingNames = new Set(existing.map((p) => p.name));
+  const existingByName = new Map(existing.map((p) => [p.name, p]));
 
   const spendPolicyName = `Jself-files $${opts.spendLimit} Spend Alert`;
-  if (existingNames.has(spendPolicyName)) {
+  if (existingByName.has(spendPolicyName)) {
     console.log(`SKIP: "${spendPolicyName}" already exists.`);
   } else if (opts.dryRun) {
     console.log(`DRY-RUN: would create "${spendPolicyName}" -> ${email}`);
@@ -136,10 +143,54 @@ function main() {
   }
 
   const r2PolicyName = `Jself-files R2 ${opts.r2GbLimit}GB Storage Alert`;
-  if (existingNames.has(r2PolicyName)) {
-    console.log(`SKIP: "${r2PolicyName}" already exists.`);
+  const existingR2 = existingByName.get(r2PolicyName);
+  const currentR2Limit = existingR2?.filters?.limit?.[0];
+
+  if (existingR2 && currentR2Limit === r2LimitBytes) {
+    console.log(
+      `SKIP: "${r2PolicyName}" already configured at ${r2LimitBytes} bytes (${opts.r2GbLimit} GB).`,
+    );
+  } else if (existingR2) {
+    if (opts.dryRun) {
+      console.log(
+        `DRY-RUN: would update "${r2PolicyName}" (${existingR2.id}) limit ${currentR2Limit} -> ${r2LimitBytes} bytes (${opts.r2GbLimit} GB)`,
+      );
+    } else {
+      const updateRes = runCf(
+        invoker,
+        [
+          "alerting",
+          "policies",
+          "update",
+          existingR2.id,
+          "--name",
+          r2PolicyName,
+          "--alert-type",
+          "billing_usage_alert",
+          "--enabled",
+          "--filters-product",
+          "r2_storage",
+          "--filters-limit",
+          r2LimitBytes,
+          "--mechanisms-email",
+          JSON.stringify([{ id: email }]),
+        ],
+        { allowFail: true },
+      );
+      if (updateRes.status === 0) {
+        console.log(
+          `UPDATED: "${r2PolicyName}" -> ${r2LimitBytes} bytes (${opts.r2GbLimit} GB)`,
+        );
+      } else {
+        console.log(
+          `WARN: Could not update "${r2PolicyName}" (${existingR2.id}). Update it in Cloudflare Dashboard -> Notifications -> Billing Usage Alert.\n${(updateRes.stderr || updateRes.stdout || "").trim()}`,
+        );
+      }
+    }
   } else if (opts.dryRun) {
-    console.log(`DRY-RUN: would create "${r2PolicyName}" -> ${email}`);
+    console.log(
+      `DRY-RUN: would create "${r2PolicyName}" (${r2LimitBytes} bytes / ${opts.r2GbLimit} GB) -> ${email}`,
+    );
   } else {
     const r2Res = runCf(
       invoker,
@@ -155,14 +206,16 @@ function main() {
         "--filters-product",
         "r2_storage",
         "--filters-limit",
-        String(opts.r2GbLimit),
+        r2LimitBytes,
         "--mechanisms-email",
         JSON.stringify([{ id: email }]),
       ],
       { allowFail: true },
     );
     if (r2Res.status === 0) {
-      console.log(`CREATED: "${r2PolicyName}" -> ${email}`);
+      console.log(
+        `CREATED: "${r2PolicyName}" -> ${r2LimitBytes} bytes (${opts.r2GbLimit} GB) -> ${email}`,
+      );
     } else {
       console.log(
         `WARN: Could not create "${r2PolicyName}". You can add it in Cloudflare Dashboard -> Notifications -> Billing Usage Alert.\n${(r2Res.stderr || r2Res.stdout || "").trim()}`,
